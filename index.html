@@ -1,0 +1,2442 @@
+// 랜덤 이벤트 정의
+        const lifeEvents = {
+            accidents: [
+                { name: '교통사고', probability: 0.08, effects: { health: -30, cash: -3000000 }, message: '교통사고로 병원비 300만원이 발생했습니다.', severity: 'major' },
+                { name: '산업재해', probability: 0.03, effects: { health: -40, cash: -5000000 }, message: '산업재해로 장기 치료가 필요합니다.', severity: 'major' },
+                { name: '화재사고', probability: 0.02, effects: { health: -20, cash: -10000000 }, message: '화재로 재산 피해가 발생했습니다.', severity: 'major' },
+                { name: '강도 피해', probability: 0.01, effects: { health: -10, cash: 'half' }, message: '강도를 당해 현금의 절반을 잃었습니다.', severity: 'moderate' }
+            ],
+            diseases: [
+                { name: '감기', probability: 0.20, effects: { health: -5, cash: -50000 }, message: '감기에 걸려 병원비가 발생했습니다.', severity: 'minor' },
+                { name: '맹장염', probability: 0.03, effects: { health: -15, cash: -2000000 }, message: '맹장염 수술을 받았습니다.', severity: 'moderate' },
+                { name: '당뇨병', probability: 0.02, effects: { health: -10, monthlyExpense: 1000000 }, message: '당뇨병 진단을 받아 매월 치료비가 발생합니다.', severity: 'chronic' },
+                { name: '암 진단', probability: 0.01, effects: { health: -50, cash: -20000000 }, message: '암 진단을 받아 큰 치료비가 발생했습니다.', severity: 'critical', survival: 0.7 },
+                { name: '심장병', probability: 0.015, effects: { health: -30, cash: -10000000 }, message: '심장병으로 수술을 받았습니다.', severity: 'critical', survival: 0.85 }
+            ],
+            positive: [
+                { name: '소액 복권 당첨', probability: 0.05, effects: { cash: 1000000, happiness: 20 }, message: '복권에 당첨되어 100만원을 받았습니다!', severity: 'good' },
+                { name: '대박 복권 당첨', probability: 0.001, effects: { cash: 500000000, happiness: 50 }, message: '로또 1등에 당첨되었습니다! 5억원!', severity: 'jackpot' },
+                { name: '승진', probability: 0.15, effects: { monthlyIncome: 500000, happiness: 15 }, message: '승진하여 월급이 50만원 인상되었습니다!', severity: 'good' },
+                { name: '성과급', probability: 0.10, effects: { cash: 'bonus' }, message: '우수한 성과로 보너스를 받았습니다!', severity: 'good' },
+                { name: '좋은 만남', probability: 0.08, effects: { happiness: 25, monthlyExpense: 200000 }, message: '좋은 사람과 만나 행복하지만 데이트 비용이 늘었습니다.', severity: 'good' }
+            ],
+            social: [
+                { name: '경제 위기', probability: 0.02, effects: { unemployment: 3, salaryMultiplier: 0.8 }, message: '경제 위기로 모든 급여가 20% 삭감되었습니다.', severity: 'crisis' },
+                { name: '경제 호황', probability: 0.02, effects: { unemployment: -2, salaryMultiplier: 1.15 }, message: '경제 호황으로 모든 급여가 15% 인상되었습니다.', severity: 'boom' },
+                { name: '전염병 유행', probability: 0.01, effects: { health: -5, medicalJobBonus: 1.5 }, message: '전염병이 유행하여 의료진 수요가 급증했습니다.', severity: 'pandemic' },
+                { name: '기술 혁신', probability: 0.03, effects: { itJobBonus: 1.4, oldJobPenalty: 0.7 }, message: '기술 혁신으로 IT업계는 호황, 전통 업계는 타격을 받았습니다.', severity: 'innovation' }
+            ]
+        };
+
+        // ============== 초기화 및 이벤트 리스너 ==============
+        
+        // 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            updateDisplay();
+        });
+
+        // 모달 배경 클릭 시 닫기
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('modal')) {
+                // 게임 시작 모달과 시험 모달은 배경 클릭으로 닫지 않음
+                if (e.target.id !== 'startModal' && e.target.id !== 'examModal') {
+                    e.target.style.display = 'none';
+                }
+            }
+        });
+
+        // 키보드 단축키
+        document.addEventListener('keydown', function(e) {
+            if (document.querySelector('.modal[style*="block"]')) return; // 모달이 열려있으면 무시
+            
+            switch(e.key.toLowerCase()) {
+                case ' ': 
+                    e.preventDefault(); 
+                    togglePause(); 
+                    break;
+                case '1': setGameSpeed(0.5); break;
+                case '2': setGameSpeed(1); break;
+                case '3': setGameSpeed(2); break;
+                case '4': setGameSpeed(5); break;
+            }
+        });        // 인생 조언
+        function getLifeAdvice(wealth, score, background) {
+            if (background === '저소득층' && wealth > 50000000) {
+                return "어려운 환경을 극복하고 성공한 인생입니다! 계층 이동의 좋은 사례가 되었습니다.";
+            } else if (background === '고소득층' && wealth < 10000000) {
+                return "좋은 환경에도 불구하고 아쉬운 결과입니다. 기회를 더 잘 활용했어야 했습니다.";
+            } else if (wealth < 0) {
+                return "경제적으로 어려운 인생이었습니다. 위험 관리와 안정적인 선택이 중요했습니다.";
+            } else if (wealth > 100000000) {
+                return "경제적으로 매우 성공한 인생입니다! 훌륭한 선택과 운이 함께했습니다.";
+            } else {
+                return "평범하지만 안정적인 인생을 살았습니다. 소소한 행복도 중요한 가치입니다.";
+            }
+        }
+
+        // 금융 교훈
+        function getFinancialLessons() {
+            const lessons = [
+                "교육은 최고의 투자입니다. 지식은 아무도 빼앗을 수 없는 자산입니다.",
+                "안정적인 직업도 중요하지만, 위험을 감수할 용기도 필요합니다.",
+                "가족 배경이 기회에 미치는 영향을 이해하고, 불평등을 줄이려 노력해야 합니다.",
+                "건강이 무너지면 모든 것이 무의미합니다. 건강 관리가 최우선입니다.",
+                "예상치 못한 사고와 질병에 대비한 비상 자금이 필요합니다."
+            ];
+            
+            return lessons[Math.floor(Math.random() * lessons.length)];
+        }
+
+        // 게임 재시작
+        function restartGame() {
+            location.reload();
+        }
+
+        // 일시정지 토글
+        function togglePause() {
+            gameState.isPaused = !gameState.isPaused;
+            const pauseBtn = document.querySelector('.pause-btn');
+            pauseBtn.textContent = gameState.isPaused ? '▶️ 재생' : '⏸️ 일시정지';
+        }
+
+        // 게임 속도 설정
+        function setGameSpeed(speed) {
+            gameState.gameSpeed = speed;
+            document.querySelectorAll('.speed-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            if (gameInterval) {
+                clearInterval(gameInterval);
+                startAutoProgress();
+            }
+        }
+
+        // ============== 100문제 데이터베이스 ==============
+        const questionBank = {
+            korean: [
+                { question: "'안녕하세요'의 올바른 띄어쓰기는?", options: ["안녕 하세요", "안녕하세요", "안녕하 세요", "안 녕하세요"], correct: 1, level: 1 },
+                { question: "다음 중 맞춤법이 올바른 것은?", options: ["되요", "돼요", "되여", "되욧"], correct: 1, level: 1 },
+                { question: "'그런데'를 줄여서 쓴 것은?", options: ["그런디", "그럼데", "그런댄", "그런데"], correct: 0, level: 1 },
+                { question: "다음 중 존댓말이 아닌 것은?", options: ["안녕하세요", "고맙습니다", "미안해", "죄송합니다"], correct: 2, level: 1 },
+                { question: "'아름답다'의 활용형 중 올바른 것은?", options: ["아름다와", "아름다워", "아름다웠", "아름다왔"], correct: 1, level: 2 },
+                { question: "다음 중 피동형이 아닌 것은?", options: ["읽히다", "보이다", "먹다", "들리다"], correct: 2, level: 2 },
+                { question: "'ㄹ' 불규칙 활용의 예는?", options: ["좋다 → 좋아", "살다 → 살아", "놀다 → 놀아", "알다 → 알아"], correct: 2, level: 2 },
+                { question: "다음 중 의성어는?", options: ["빨갛다", "멍멍", "크다", "달콤하다"], correct: 1, level: 2 },
+                { question: "토박이말로 바꾼 것 중 틀린 것은?", options: ["약속 → 다짐", "시간 → 때", "가족 → 식구", "음식 → 먹거리"], correct: 0, level: 3 },
+                { question: "다음 중 높임법 사용이 틀린 것은?", options: ["아버지께서 오셨다", "할머니가 주무세요", "선생님을 뵈었다", "어머니께 드렸다"], correct: 1, level: 3 },
+                { question: "관형사의 예는?", options: ["빨간", "빨갛다", "빨리", "빨강"], correct: 0, level: 3 },
+                { question: "다음 중 복합어가 아닌 것은?", options: ["손목", "책상", "하늘", "돋보기"], correct: 2, level: 3 },
+                { question: "어미 '-겠-'의 용법이 아닌 것은?", options: ["추측", "의지", "과거", "정중함"], correct: 2, level: 4 },
+                { question: "다음 중 부사어의 역할을 하는 것은?", options: ["빨간 꽃", "매우 예쁘다", "꽃이 피다", "예쁜 아이"], correct: 1, level: 4 },
+                { question: "문장의 주성분이 아닌 것은?", options: ["주어", "서술어", "목적어", "부사어"], correct: 3, level: 4 },
+                { question: "다음 중 연결어미는?", options: ["-다", "-고", "-니", "-을"], correct: 1, level: 4 },
+                { question: "표준발음법에 따른 올바른 발음은?", options: ["국물[궁물]", "값[갑]", "닭[닥]", "흙[흑]"], correct: 0, level: 5 },
+                { question: "외래어 표기법에 맞는 것은?", options: ["컴퓨터", "컴퓨타", "콤퓨터", "콤퓨타"], correct: 0, level: 5 },
+                { question: "다음 중 사동형 표현은?", options: ["책을 읽다", "책을 읽히다", "책이 읽히다", "책으로 읽다"], correct: 1, level: 5 },
+                { question: "다음 중 올바른 문장 성분 분석은?", options: ["철수가(주어) 밥을(목적어) 먹었다(서술어)", "철수가(목적어) 밥을(주어) 먹었다(서술어)", "철수가(서술어) 밥을(주어) 먹었다(목적어)", "철수가(주어) 밥을(서술어) 먹었다(목적어)"], correct: 0, level: 5 }
+            ],
+            math: [
+                { question: "3 + 5 = ?", options: ["7", "8", "9", "6"], correct: 1, level: 1 },
+                { question: "10 - 4 = ?", options: ["5", "6", "7", "8"], correct: 1, level: 1 },
+                { question: "2 × 6 = ?", options: ["10", "12", "14", "8"], correct: 1, level: 1 },
+                { question: "15 ÷ 3 = ?", options: ["4", "5", "6", "3"], correct: 1, level: 1 },
+                { question: "다음 중 가장 큰 수는?", options: ["789", "897", "978", "879"], correct: 2, level: 2 },
+                { question: "분수 1/2 + 1/4 = ?", options: ["2/6", "3/4", "2/4", "1/3"], correct: 1, level: 2 },
+                { question: "직각삼각형의 내각의 합은?", options: ["90°", "180°", "270°", "360°"], correct: 1, level: 2 },
+                { question: "소수 0.5를 분수로 나타내면?", options: ["1/2", "1/3", "2/3", "1/4"], correct: 0, level: 2 },
+                { question: "2x + 5 = 13에서 x는?", options: ["3", "4", "5", "6"], correct: 1, level: 3 },
+                { question: "원의 둘레를 구하는 공식은?", options: ["πr", "2πr", "πr²", "2πr²"], correct: 1, level: 3 },
+                { question: "다음 중 소수(prime number)는?", options: ["15", "21", "17", "25"], correct: 2, level: 3 },
+                { question: "이차방정식 x² - 5x + 6 = 0의 해는?", options: ["x = 1, 6", "x = 2, 3", "x = 1, 5", "x = 2, 4"], correct: 1, level: 3 },
+                { question: "삼각형의 넓이를 구하는 공식은?", options: ["밑변 × 높이", "1/2 × 밑변 × 높이", "밑변 + 높이", "2 × 밑변 × 높이"], correct: 1, level: 4 },
+                { question: "log₂ 8 = ?", options: ["2", "3", "4", "8"], correct: 1, level: 4 },
+                { question: "미분 d/dx(x³) = ?", options: ["x²", "3x²", "x³/3", "3x"], correct: 1, level: 4 },
+                { question: "sin 30° = ?", options: ["1/2", "√3/2", "√2/2", "1"], correct: 0, level: 4 },
+                { question: "수열 1, 4, 9, 16, ...의 n번째 항은?", options: ["n", "n²", "2n", "n+3"], correct: 1, level: 5 },
+                { question: "적분 ∫x dx = ?", options: ["x²", "x²/2 + C", "x + C", "2x + C"], correct: 1, level: 5 },
+                { question: "조합 C(5,2) = ?", options: ["10", "20", "5", "25"], correct: 0, level: 5 },
+                { question: "복소수 i² = ?", options: ["1", "-1", "i", "0"], correct: 1, level: 5 }
+            ],
+            social: [
+                { question: "우리나라의 수도는?", options: ["부산", "서울", "대구", "인천"], correct: 1, level: 1 },
+                { question: "한국전쟁이 일어난 해는?", options: ["1948년", "1950년", "1952년", "1945년"], correct: 1, level: 1 },
+                { question: "태극기의 색깔은?", options: ["빨강, 파랑, 검정", "빨강, 파랑, 흰색", "빨강, 노랑, 파랑", "초록, 빨강, 흰색"], correct: 1, level: 1 },
+                { question: "조선을 건국한 사람은?", options: ["이성계", "왕건", "박혁거세", "단군"], correct: 0, level: 1 },
+                { question: "세종대왕이 만든 것은?", options: ["한자", "한글", "한문", "한국어"], correct: 1, level: 2 },
+                { question: "임진왜란이 일어난 시기는?", options: ["1590년대", "1592년", "1594년", "1598년"], correct: 1, level: 2 },
+                { question: "고구려, 백제, 신라를 통틀어 부르는 말은?", options: ["삼국", "삼한", "삼국통일", "삼국시대"], correct: 0, level: 2 },
+                { question: "을사늑약이 체결된 해는?", options: ["1904년", "1905년", "1906년", "1907년"], correct: 1, level: 2 },
+                { question: "대한민국 임시정부가 설립된 곳은?", options: ["중국 상하이", "중국 베이징", "러시아", "미국"], correct: 0, level: 3 },
+                { question: "6·25 전쟁 때 유엔군 총사령관은?", options: ["아이젠하워", "맥아더", "패튼", "마셜"], correct: 1, level: 3 },
+                { question: "경제 발전 계획 중 '새마을 운동'을 시행한 대통령은?", options: ["이승만", "박정희", "전두환", "김대중"], correct: 1, level: 3 },
+                { question: "1988년 서울올림픽의 마스코트는?", options: ["호돌이", "수호랑", "반다비", "토리"], correct: 0, level: 3 },
+                { question: "헌법재판소가 설치된 해는?", options: ["1987년", "1988년", "1989년", "1990년"], correct: 1, level: 4 },
+                { question: "IMF 외환위기가 발생한 해는?", options: ["1996년", "1997년", "1998년", "1999년"], correct: 1, level: 4 },
+                { question: "남북 정상회담이 처음 열린 해는?", options: ["1998년", "2000년", "2002년", "2007년"], correct: 1, level: 4 },
+                { question: "현재 대한민국 헌법은 몇 번째 헌법인가?", options: ["8차", "9차", "10차", "11차"], correct: 1, level: 4 },
+                { question: "한국의 OECD 가입 연도는?", options: ["1995년", "1996년", "1997년", "1998년"], correct: 1, level: 5 },
+                { question: "6공화국이 시작된 해는?", options: ["1987년", "1988년", "1993년", "1998년"], correct: 1, level: 5 },
+                { question: "한국 최초의 노벨상 수상자는?", options: ["김대중", "김영삼", "노무현", "문재인"], correct: 0, level: 5 },
+                { question: "한국이 월드컵 4강에 진출한 해는?", options: ["1998년", "2002년", "2006년", "2010년"], correct: 1, level: 5 }
+            ],
+            science: [
+                { question: "물의 화학식은?", options: ["H2O", "CO2", "O2", "H2"], correct: 0, level: 1 },
+                { question: "지구에서 가장 가까운 별은?", options: ["달", "태양", "화성", "금성"], correct: 1, level: 1 },
+                { question: "사람의 체온은 보통 몇 도인가?", options: ["35도", "36.5도", "37.5도", "38도"], correct: 1, level: 1 },
+                { question: "광합성을 하는 식물의 부분은?", options: ["뿌리", "줄기", "잎", "꽃"], correct: 2, level: 1 },
+                { question: "산소의 화학 기호는?", options: ["O", "O2", "Ox", "On"], correct: 0, level: 2 },
+                { question: "혈액의 순환을 담당하는 기관은?", options: ["폐", "심장", "간", "신장"], correct: 1, level: 2 },
+                { question: "지구의 자전 주기는?", options: ["12시간", "24시간", "48시간", "1주일"], correct: 1, level: 2 },
+                { question: "DNA의 이중나선 구조를 발견한 사람은?", options: ["다윈", "멘델", "왓슨과 크릭", "파스퇴르"], correct: 2, level: 2 },
+                { question: "원자의 중심에 있는 것은?", options: ["전자", "양성자", "중성자", "핵"], correct: 3, level: 3 },
+                { question: "중력을 발견한 과학자는?", options: ["갈릴레이", "뉴턴", "아인슈타인", "코페르니쿠스"], correct: 1, level: 3 },
+                { question: "세포 분열의 종류가 아닌 것은?", options: ["체세포분열", "감수분열", "핵분열", "광합성"], correct: 3, level: 3 },
+                { question: "전기의 단위는?", options: ["와트", "볼트", "암페어", "모두 맞음"], correct: 3, level: 3 },
+                { question: "상대성 이론을 발표한 과학자는?", options: ["뉴턴", "아인슈타인", "보어", "하이젠베르크"], correct: 1, level: 4 },
+                { question: "DNA를 구성하는 염기가 아닌 것은?", options: ["아데닌", "구아닌", "류신", "티민"], correct: 2, level: 4 },
+                { question: "광속은 초당 약 몇 km인가?", options: ["30만 km", "300만 km", "3천만 km", "3억 km"], correct: 0, level: 4 },
+                { question: "주기율표에서 원자번호 1번 원소는?", options: ["헬륨", "수소", "리튬", "탄소"], correct: 1, level: 4 },
+                { question: "진화론을 최초로 체계화한 학자는?", options: ["라마르크", "다윈", "멘델", "왓슨"], correct: 1, level: 5 },
+                { question: "양자역학의 불확정성 원리를 제시한 사람은?", options: ["아인슈타인", "보어", "하이젠베르크", "슈뢰딩거"], correct: 2, level: 5 },
+                { question: "PCR 기법은 무엇을 증폭하는가?", options: ["단백질", "DNA", "RNA", "효소"], correct: 1, level: 5 },
+                { question: "블랙홀의 존재를 예측한 이론은?", options: ["양자역학", "상대성이론", "열역학", "전자기학"], correct: 1, level: 5 }
+            ],
+            finance: [
+                { question: "은행에서 돈을 빌리면 내야 하는 것은?", options: ["수수료", "이자", "세금", "보험료"], correct: 1, level: 1 },
+                { question: "1년에 100만원을 연 5% 이자로 예금했을 때 1년 후 받는 이자는?", options: ["5만원", "10만원", "15만원", "20만원"], correct: 0, level: 1 },
+                { question: "신용카드로 결제하면 나중에 해야 할 일은?", options: ["돈 갚기", "이자 받기", "세금 내기", "아무것도 안함"], correct: 0, level: 1 },
+                { question: "물가가 오르는 현상을 뭐라고 하나?", options: ["디플레이션", "인플레이션", "스태그플레이션", "리세션"], correct: 1, level: 1 },
+                { question: "복리의 특징은?", options: ["이자에 이자가 붙는다", "이자가 일정하다", "이자가 없다", "원금만 돌려준다"], correct: 0, level: 2 },
+                { question: "주식의 가격이 오르면 투자자는?", options: ["손해", "이익", "변화없음", "파산"], correct: 1, level: 2 },
+                { question: "예금자보호법에 의해 보호받는 금액은?", options: ["1천만원", "3천만원", "5천만원", "1억원"], correct: 2, level: 2 },
+                { question: "신용등급이 낮으면?", options: ["이자율이 낮아진다", "이자율이 높아진다", "변화없다", "돈을 못빌린다"], correct: 1, level: 2 },
+                { question: "ETF는 무엇의 줄임말인가?", options: ["Exchange Traded Fund", "Electronic Trading Fund", "Equity Trading Fund", "Emergency Trading Fund"], correct: 0, level: 3 },
+                { question: "PER이 10이라는 것은?", options: ["수익률이 10%", "주가가 주당순이익의 10배", "배당률이 10%", "이자율이 10%"], correct: 1, level: 3 },
+                { question: "분산투자의 목적은?", options: ["수익 극대화", "위험 감소", "세금 절약", "거래 수수료 절약"], correct: 1, level: 3 },
+                { question: "중앙은행이 기준금리를 올리면?", options: ["경기 부양", "인플레이션 억제", "실업률 감소", "환율 하락"], correct: 1, level: 3 },
+                { question: "헤지펀드의 특징이 아닌 것은?", options: ["고위험 고수익", "소수 투자자 대상", "다양한 투자전략", "원금 보장"], correct: 3, level: 4 },
+                { question: "파생상품이 아닌 것은?", options: ["선물", "옵션", "스왑", "주식"], correct: 3, level: 4 },
+                { question: "벤처캐피털의 주요 투자 대상은?", options: ["대기업", "중소기업", "스타트업", "부동산"], correct: 2, level: 4 },
+                { question: "시가총액이 의미하는 것은?", options: ["회사의 매출액", "회사의 시장가치", "회사의 순이익", "회사의 부채"], correct: 1, level: 4 },
+                { question: "CDS(Credit Default Swap)는?", options: ["신용위험 보험", "주식 옵션", "외환 선물", "금리 스왑"], correct: 0, level: 5 },
+                { question: "효율적 시장 가설의 내용은?", options: ["모든 정보가 주가에 반영됨", "시장은 항상 상승함", "투자자는 합리적임", "정부가 시장을 통제함"], correct: 0, level: 5 },
+                { question: "VAR(Value at Risk)이 측정하는 것은?", options: ["기대수익률", "최대 손실 가능액", "배당수익률", "거래량"], correct: 1, level: 5 },
+                { question: "블랙-숄즈 모델이 사용되는 분야는?", options: ["주식 평가", "옵션 가격 산정", "채권 평가", "부동산 평가"], correct: 1, level: 5 }
+            ]
+        };
+
+        // 직업 데이터
+        const careers = [
+            // 안정형 직업
+            { name: '편의점 알바', salary: 1200000, variance: 0.05, requirements: { education: 0 }, type: 'stable', description: '시급 기반, 안정적 수입' },
+            { name: '공무원 9급', salary: 2800000, variance: 0.03, requirements: { education: 40 }, type: 'stable', description: '평생 안정, 연금 보장' },
+            { name: '대기업 사무직', salary: 4500000, variance: 0.08, requirements: { education: 70 }, type: 'stable', description: '복리후생 우수, 승진 기회' },
+            { name: '의사', salary: 12000000, variance: 0.05, requirements: { education: 95 }, type: 'stable', description: '고수입, 사회적 지위' },
+            { name: '변호사', salary: 8000000, variance: 0.10, requirements: { education: 90 }, type: 'stable', description: '전문직, 높은 수입' },
+            { name: '교사', salary: 3200000, variance: 0.03, requirements: { education: 75 }, type: 'stable', description: '방학, 연금, 안정성' },
+
+            // 변동형 직업
+            { name: '영업사원', salary: 3000000, variance: 0.30, requirements: { education: 30 }, type: 'variable', description: '성과급, 높은 변동성' },
+            { name: '부동산 중개사', salary: 2500000, variance: 0.40, requirements: { education: 20 }, type: 'variable', description: '중개수수료, 경기 민감' },
+            { name: '보험설계사', salary: 2200000, variance: 0.35, requirements: { education: 25 }, type: 'variable', description: '수수료 기반, 인맥 중요' },
+            { name: '프리랜서 디자이너', salary: 2800000, variance: 0.50, requirements: { education: 50 }, type: 'variable', description: '프로젝트 기반, 불안정' },
+
+            // 고위험 직업
+            { name: '유튜버', salary: 800000, variance: 1.00, requirements: { education: 0 }, type: 'high_risk', description: '광고수익, 극도로 불안정' },
+            { name: '창업 (스타트업)', salary: 0, variance: 2.00, requirements: { education: 40 }, type: 'high_risk', description: '무급 → 대박 or 쪽박' },
+            { name: '전문 투자자', salary: 1000000, variance: 1.50, requirements: { education: 80 }, type: 'high_risk', description: '투자 수익, 큰 위험' },
+            { name: '예술가', salary: 600000, variance: 0.80, requirements: { education: 30 }, type: 'high_risk', description: '작품 활동, 불규칙 수입' },
+
+            // 육체 직업
+            { name: '건설 현장직', salary: 3500000, variance: 0.15, requirements: { education: 0 }, type: 'physical', description: '고임금, 나이 제한 있음' },
+            { name: '택시 기사', salary: 2300000, variance: 0.20, requirements: { education: 0 }, type: 'physical', description: '운행 수입, 체력 필요' },
+            { name: '요리사', salary: 2600000, variance: 0.15, requirements: { education: 10 }, type: 'physical', description: '경력 중요, 체력 소모' },
+            { name: '배달원', salary: 1800000, variance: 0.25, requirements: { education: 0 }, type: 'physical', description: '배달 수수료, 날씨 영향' }
+        ];
+
+        // 랜덤 이벤트 정의
+        const lifeEvents = {        let gameInterval;
+        let currentQuestionIndex = 0;
+
+        // ============== 모든 함수 정의 ==============
+        
+        // 모달 닫기
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        // 이벤트 로그 추가
+        function addEventLog(message, type) {
+            const eventLog = document.getElementById('eventLog');
+            const eventItem = document.createElement('div');
+            eventItem.className = `event-item event-${type}`;
+            eventItem.textContent = `[${gameState.age}세] ${message}`;
+            
+            eventLog.appendChild(eventItem);
+            eventLog.scrollTop = eventLog.scrollHeight;
+            
+            // 로그가 너무 많으면 오래된 것 제거
+            const eventItems = eventLog.querySelectorAll('.event-item');
+            if (eventItems.length > 30) {
+                eventItems[0].remove();
+            }
+        }
+
+        // 화면 업데이트
+        function updateDisplay() {
+            // 시간 표시
+            document.getElementById('timeDisplay').textContent = `나이: ${gameState.age}세`;
+            document.getElementById('lifeStage').textContent = `${gameState.lifeStage} ${gameState.yearInStage}학년`;
+            
+            // 재정 상태
+            document.getElementById('cash').textContent = `₩${gameState.cash.toLocaleString()}`;
+            document.getElementById('monthlyIncome').textContent = `₩${gameState.monthlyIncome.toLocaleString()}`;
+            document.getElementById('monthlyExpense').textContent = `₩${Math.round(gameState.monthlyExpense).toLocaleString()}`;
+            document.getElementById('debt').textContent = `₩${gameState.debt.toLocaleString()}`;
+            
+            // 캐릭터 상태
+            document.getElementById('healthValue').textContent = Math.round(gameState.health);
+            document.getElementById('healthBar').style.width = `${Math.max(0, gameState.health)}%`;
+            
+            document.getElementById('happinessValue').textContent = Math.round(gameState.happiness);
+            document.getElementById('happinessBar').style.width = `${Math.max(0, gameState.happiness)}%`;
+            
+            document.getElementById('educationValue').textContent = `${Math.round(gameState.education)}/100`;
+            document.getElementById('educationBar').style.width = `${Math.min(100, gameState.education)}%`;
+            
+            // 직업 정보
+            document.getElementById('currentJob').textContent = gameState.currentJob;
+            document.getElementById('experience').textContent = `${gameState.experience.toFixed(1)}년`;
+            document.getElementById('familyBackground').textContent = gameState.familyBackground;
+            
+            // 경제 상황
+            document.getElementById('economyStatus').textContent = gameState.economyStatus;
+            document.getElementById('unemploymentRate').textContent = `${gameState.unemployment.toFixed(1)}%`;
+            document.getElementById('inflationRate').textContent = `${gameState.inflation.toFixed(1)}%`;
+            
+            // 진행 상태 표시
+            const autoProgress = document.getElementById('autoProgress');
+            if (gameState.isPaused) {
+                autoProgress.textContent = '일시정지됨';
+                autoProgress.style.background = 'rgba(220,53,69,0.8)';
+            } else {
+                autoProgress.textContent = `자동 진행 중... (${gameState.gameSpeed}x 속도)`;
+                autoProgress.style.background = 'rgba(0,0,0,0.8)';
+            }
+        }
+
+        // 가족 배경 결정
+        function determineFamilyBackground() {
+            const rand = Math.random() * 100;
+            if (rand < 5) {
+                gameState.familyBackground = '고소득층';
+                gameState.familyWealth = Math.random() * 50000000 + 20000000;
+                gameState.cash = Math.random() * 5000000 + 3000000;
+                gameState.monthlyExpense = 200000;
+            } else if (rand < 65) {
+                gameState.familyBackground = '중산층';
+                gameState.familyWealth = Math.random() * 10000000 + 5000000;
+                gameState.cash = Math.random() * 1000000 + 500000;
+                gameState.monthlyExpense = 150000;
+            } else {
+                gameState.familyBackground = '저소득층';
+                gameState.familyWealth = Math.random() * 2000000 + 1000000;
+                gameState.cash = Math.random() * 300000 + 100000;
+                gameState.monthlyExpense = 100000;
+                gameState.monthlyExpense += 300000; // 가족 부양비
+            }
+        }
+
+        // 게임 시작
+        function startGame() {
+            gameState.playerName = document.getElementById('playerName').value || '김인생';
+            determineFamilyBackground();
+            closeModal('startModal');
+            
+            // 자동 진행 시작
+            startAutoProgress();
+            updateDisplay();
+            addEventLog(`${gameState.playerName}님의 인생이 시작됩니다! 가족 배경: ${gameState.familyBackground}`, 'neutral');
+        }
+
+        // 자동 진행 시작
+        function startAutoProgress() {
+            if (gameInterval) clearInterval(gameInterval);
+            
+            gameInterval = setInterval(() => {
+                if (!gameState.isPaused) {
+                    progressYear();
+                }
+            }, 1500 / gameState.gameSpeed); // 1.5초 = 1년, 속도에 따라 조정
+        }
+
+        // 1년 진행
+        function progressYear() {
+            gameState.age++;
+            gameState.year++;
+            
+            // 월 지출 처리
+            gameState.cash -= gameState.monthlyExpense * 12;
+            
+            // 수입 처리 (직업이 있다면)
+            if (gameState.hasJob) {
+                processJobIncome();
+            }
+            
+            // 학교 진행 처리
+            handleEducationProgress();
+            
+            // 랜덤 이벤트 처리
+            processRandomEvents();
+            
+            // 경제 상황 변화
+            updateEconomicStatus();
+            
+            // 나이에 따른 건강 감소
+            ageHealthDecline();
+            
+            // 게임 오버 체크
+            if (checkGameOver()) {
+                return;
+            }
+            
+            updateDisplay();
+        }
+
+        // 교육 진행 처리
+        function handleEducationProgress() {
+            let shouldTakeExam = false;
+            
+            if (gameState.age >= 6 && gameState.age <= 11) {
+                // 초등학교
+                gameState.lifeStage = '초등학교';
+                gameState.yearInStage = gameState.age - 5;
+                if (gameState.age === 11) shouldTakeExam = true;
+            } else if (gameState.age >= 12 && gameState.age <= 14) {
+                // 중학교
+                gameState.lifeStage = '중학교';
+                gameState.yearInStage = gameState.age - 11;
+                if (gameState.age === 14) shouldTakeExam = true;
+            } else if (gameState.age >= 15 && gameState.age <= 17) {
+                // 고등학교
+                gameState.lifeStage = '고등학교';
+                gameState.yearInStage = gameState.age - 14;
+                
+                // 저소득층은 고등학교부터 아르바이트
+                if (gameState.familyBackground === '저소득층') {
+                    gameState.cash += 800000; // 아르바이트 수입
+                    addEventLog('아르바이트로 80만원을 벌었습니다.', 'neutral');
+                }
+                
+                if (gameState.age === 17) shouldTakeExam = true;
+            } else if (gameState.age >= 18 && gameState.age <= 21) {
+                // 대학교
+                gameState.lifeStage = '대학교';
+                gameState.yearInStage = gameState.age - 17;
+                
+                // 대학 등록금
+                let tuition = 8000000;
+                if (gameState.familyBackground === '고소득층') {
+                    // 등록금 무료
+                } else if (gameState.familyBackground === '중산층') {
+                    gameState.cash -= tuition * 0.7; // 30% 지원
+                    if (gameState.cash < 0) {
+                        gameState.debt += Math.abs(gameState.cash);
+                        gameState.cash = 0;
+                    }
+                } else {
+                    gameState.debt += tuition; // 전액 대출
+                }
+                
+                if (gameState.age === 21) shouldTakeExam = true;
+            } else if (gameState.age === 22 && !gameState.hasJob) {
+                // 졸업 후 취업
+                pauseGameForJobSelection();
+                return;
+            }
+            
+            if (shouldTakeExam) {
+                pauseGameForExam();
+            }
+        }
+
+        // 시험 일시정지
+        function pauseGameForExam() {
+            gameState.isPaused = true;
+            showExam();
+        }
+
+        // 취업 선택 일시정지
+        function pauseGameForJobSelection() {
+            gameState.isPaused = true;
+            showJobSelection();
+        }
+
+        // 시험 표시
+        function showExam() {
+            const stage = gameState.lifeStage;
+            const examTitle = `${stage} 졸업 시험`;
+            
+            document.getElementById('examTitle').textContent = examTitle;
+            
+            // 단계별 문제 선택
+            let availableQuestions = [];
+            if (stage === '초등학교') {
+                availableQuestions = [...questionBank.korean.filter(q => q.level <= 2), 
+                                   ...questionBank.math.filter(q => q.level <= 2)];
+            } else if (stage === '중학교') {
+                availableQuestions = [...questionBank.korean.filter(q => q.level <= 3), 
+                                   ...questionBank.math.filter(q => q.level <= 3),
+                                   ...questionBank.social.filter(q => q.level <= 3),
+                                   ...questionBank.science.filter(q => q.level <= 3)];
+            } else if (stage === '고등학교') {
+                availableQuestions = Object.values(questionBank).flat().filter(q => q.level <= 4);
+            } else if (stage === '대학교') {
+                availableQuestions = Object.values(questionBank).flat();
+            }
+            
+            // 랜덤 문제 선택
+            const question = availableQuestions[Math.floor(Math.random() * availableQuestions.length)];
+            gameState.currentExam = question;
+            
+            document.getElementById('quizQuestion').textContent = question.question;
+            
+            // 힌트 버튼 (고소득층만)
+            const hintButton = document.getElementById('hintButton');
+            if (gameState.familyBackground === '고소득층') {
+                hintButton.innerHTML = '<button class="btn btn-warning" onclick="showHint()">💡 과외 힌트</button>';
+            } else {
+                hintButton.innerHTML = '';
+            }
+            
+            // 선택지 표시
+            const optionsDiv = document.getElementById('quizOptions');
+            optionsDiv.innerHTML = '';
+            
+            question.options.forEach((option, index) => {
+                const optionDiv = document.createElement('div');
+                optionDiv.className = 'quiz-option';
+                optionDiv.textContent = option;
+                optionDiv.onclick = () => selectAnswer(index, optionDiv);
+                optionsDiv.appendChild(optionDiv);
+            });
+            
+            document.getElementById('examModal').style.display = 'block';
+        }
+
+        // 답안 선택
+        function selectAnswer(index, element) {
+            document.querySelectorAll('.quiz-option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            element.classList.add('selected');
+            gameState.selectedAnswer = index;
+        }
+
+        // 힌트 표시 (고소득층 특권)
+        function showHint() {
+            const correctAnswer = gameState.currentExam.options[gameState.currentExam.correct];
+            document.getElementById('quizHint').innerHTML = `💡 과외 선생님 힌트: 정답은 "${correctAnswer}"입니다!`;
+            document.getElementById('quizHint').style.display = 'block';
+        }
+
+        // 답안 제출
+        function submitAnswer() {
+            if (gameState.selectedAnswer === null) {
+                alert('답안을 선택해주세요!');
+                return;
+            }
+            
+            const isCorrect = gameState.selectedAnswer === gameState.currentExam.correct;
+            let educationGain = 0;
+            
+            if (isCorrect) {
+                educationGain = Math.random() * 15 + 10;
+                gameState.happiness += 10;
+                addEventLog(`시험에 합격했습니다! 교육 점수 +${educationGain.toFixed(1)}`, 'positive');
+            } else {
+                educationGain = Math.random() * 8 + 3;
+                gameState.happiness -= 5;
+                addEventLog(`시험에서 아쉬운 결과를 얻었습니다. 교육 점수 +${educationGain.toFixed(1)}`, 'neutral');
+            }
+            
+            // 저소득층은 아르바이트로 인한 공부시간 부족 (교육 점수 50% 감소)
+            if (gameState.familyBackground === '저소득층' && gameState.age >= 15) {
+                educationGain *= 0.5;
+                addEventLog('아르바이트로 인한 공부시간 부족으로 성과가 제한되었습니다.', 'negative');
+            }
+            
+            gameState.education += educationGain;
+            gameState.education = Math.min(gameState.education, 100);
+            
+            closeModal('examModal');
+            gameState.selectedAnswer = null;
+            gameState.isPaused = false;
+            updateDisplay();
+        }
+
+        // 직업 선택 표시
+        function showJobSelection() {
+            const availableCareers = careers.filter(career => {
+                let available = gameState.education >= career.requirements.education;
+                
+                // 가족 배경에 따른 추가 조건
+                if (gameState.familyBackground === '고소득층') {
+                    // 고소득층은 모든 직업 접근 가능 + 인맥으로 고급 직업 우선 추천
+                    return true;
+                } else if (gameState.familyBackground === '중산층') {
+                    return available;
+                } else {
+                    // 저소득층은 고급 직업 제한
+                    if (career.salary > 6000000) {
+                        return available && Math.random() < 0.3; // 30% 확률로만 기회
+                    }
+                    return available;
+                }
+            });
+            
+            const careerGrid = document.getElementById('careerGrid');
+            careerGrid.innerHTML = '';
+            
+            // 가족 배경에 따른 추천 직업 정렬
+            let sortedCareers = [...availableCareers];
+            if (gameState.familyBackground === '고소득층') {
+                sortedCareers.sort((a, b) => b.salary - a.salary); // 고소득 직업 우선
+            } else if (gameState.familyBackground === '저소득층') {
+                sortedCareers = sortedCareers.filter(c => c.type !== 'stable' || c.salary < 5000000);
+            }
+            
+            sortedCareers.forEach(career => {
+                const careerDiv = document.createElement('div');
+                careerDiv.className = 'career-card';
+                
+                let salaryColor = career.type === 'stable' ? '#28a745' : 
+                                career.type === 'variable' ? '#ffc107' : 
+                                career.type === 'high_risk' ? '#dc3545' : '#6c757d';
+                
+                careerDiv.innerHTML = `
+                    <h4 style="color: ${salaryColor};">${career.name}</h4>
+                    <p><strong>월급:</strong> ${career.salary.toLocaleString()}원</p>
+                    <p><strong>안정성:</strong> ${career.type === 'stable' ? '높음' : career.type === 'variable' ? '보통' : '낮음'}</p>
+                    <p><small>${career.description}</small></p>
+                `;
+                
+                careerDiv.onclick = () => selectCareer(career, careerDiv);
+                careerGrid.appendChild(careerDiv);
+            });
+            
+            document.getElementById('jobModal').style.display = 'block';
+        }
+
+        // 직업 선택
+        function selectCareer(career, element) {
+            document.querySelectorAll('.career-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            element.classList.add('selected');
+            gameState.selectedCareer = career;
+        }
+
+        // 직업 확정
+        function selectJob() {
+            if (!gameState.selectedCareer) {
+                alert('직업을 선택해주세요!');
+                return;
+            }
+            
+            gameState.currentJob = gameState.selectedCareer.name;
+            gameState.monthlyIncome = gameState.selectedCareer.salary;
+            gameState.hasJob = true;
+            
+            // 가족 배경에 따른 추가 혜택
+            if (gameState.familyBackground === '고소득층') {
+                if (gameState.selectedCareer.salary > 5000000) {
+                    gameState.monthlyIncome *= 1.2; // 20% 인맥 보너스
+                    addEventLog('가족 인맥으로 더 좋은 조건으로 취업했습니다!', 'positive');
+                }
+                
+                if (gameState.selectedCareer.name === '창업 (스타트업)') {
+                    gameState.cash += 30000000; // 창업 자금 지원
+                    addEventLog('가족으로부터 창업 자금 3천만원을 지원받았습니다!', 'positive');
+                }
+            }
+            
+            addEventLog(`${gameState.selectedCareer.name}으로 취업했습니다! 월급: ${gameState.monthlyIncome.toLocaleString()}원`, 'positive');
+            
+            closeModal('jobModal');
+            gameState.isPaused = false;
+            updateDisplay();
+        }
+
+        // 직업 수입 처리
+        function processJobIncome() {
+            if (!gameState.hasJob) return;
+            
+            const career = careers.find(c => c.name === gameState.currentJob);
+            if (!career) return;
+            
+            // 기본 급여에 변동성 적용
+            let salary = gameState.monthlyIncome;
+            let variationMultiplier = 1 + (Math.random() - 0.5) * 2 * career.variance;
+            
+            // 경험에 따른 보너스
+            salary += gameState.experience * 100000;
+            
+            // 나이 제한 직업 (육체 직업)
+            if (career.type === 'physical' && gameState.age > 50) {
+                const ageDecline = Math.pow(0.95, gameState.age - 50);
+                salary *= ageDecline;
+            }
+            
+            // 최종 수입 계산
+            let yearlyIncome = salary * 12 * variationMultiplier;
+            gameState.cash += yearlyIncome;
+            gameState.experience += 1;
+            
+            // 수입 변동 메시지
+            if (variationMultiplier > 1.2) {
+                addEventLog(`좋은 성과로 올해 수입이 증가했습니다! +${(yearlyIncome - salary * 12).toLocaleString()}원`, 'positive');
+            } else if (variationMultiplier < 0.8) {
+                addEventLog(`올해는 수입이 아쉬웠습니다. ${(salary * 12 - yearlyIncome).toLocaleString()}원 감소`, 'negative');
+            }
+        }
+
+        // 랜덤 이벤트 처리
+        function processRandomEvents() {
+            // 사고류 이벤트
+            lifeEvents.accidents.forEach(event => {
+                if (Math.random() < event.probability) {
+                    applyEvent(event);
+                }
+            });
+            
+            // 질병 이벤트
+            lifeEvents.diseases.forEach(event => {
+                if (Math.random() < event.probability) {
+                    applyEvent(event);
+                }
+            });
+            
+            // 긍정 이벤트
+            lifeEvents.positive.forEach(event => {
+                if (Math.random() < event.probability) {
+                    applyEvent(event);
+                }
+            });
+            
+            // 사회적 이벤트
+            lifeEvents.social.forEach(event => {
+                if (Math.random() < event.probability) {
+                    applyEvent(event);
+                }
+            });
+        }
+
+        // 이벤트 적용
+        function applyEvent(event) {
+            Object.keys(event.effects).forEach(key => {
+                if (key === 'cash') {
+                    if (event.effects[key] === 'half') {
+                        gameState.cash *= 0.5;
+                    } else if (event.effects[key] === 'bonus') {
+                        gameState.cash += gameState.monthlyIncome * (Math.random() * 3 + 1);
+                    } else {
+                        gameState.cash += event.effects[key];
+                    }
+                } else if (key === 'health') {
+                    gameState.health += event.effects[key];
+                } else if (key === 'happiness') {
+                    gameState.happiness += event.effects[key];
+                } else if (key === 'monthlyIncome') {
+                    gameState.monthlyIncome += event.effects[key];
+                } else if (key === 'monthlyExpense') {
+                    gameState.monthlyExpense += event.effects[key];
+                } else if (key === 'unemployment') {
+                    gameState.unemployment += event.effects[key];
+                } else if (key === 'salaryMultiplier') {
+                    gameState.monthlyIncome *= event.effects[key];
+                }
+            });
+            
+            // 생존율 체크 (위험한 질병의 경우)
+            if (event.survival && Math.random() > event.survival) {
+                showGameOver(`${event.name}으로 인해 사망했습니다.`);
+                return;
+            }
+            
+            // 가족 배경에 따른 차별적 대응
+            if (event.severity === 'major' || event.severity === 'critical') {
+                if (gameState.familyBackground === '고소득층') {
+                    gameState.cash += event.effects.cash * 0.7; // 70% 가족 지원
+                    addEventLog('가족의 도움으로 의료비 대부분을 지원받았습니다.', 'positive');
+                } else if (gameState.familyBackground === '저소득층') {
+                    gameState.health -= 5; // 추가 건강 악화 (치료 접근성 부족)
+                    addEventLog('충분한 치료를 받지 못해 회복이 더디었습니다.', 'negative');
+                }
+            }
+            
+            addEventLog(event.message, event.severity === 'good' || event.severity === 'jackpot' || event.severity === 'boom' ? 'positive' : 'negative');
+            
+            // 수치 제한
+            gameState.health = Math.max(0, Math.min(gameState.health, 100));
+            gameState.happiness = Math.max(0, Math.min(gameState.happiness, 100));
+            gameState.cash = Math.max(-10000000, gameState.cash); // 최대 부채 1억
+            gameState.unemployment = Math.max(0, gameState.unemployment);
+        }
+
+        // 경제 상황 업데이트
+        function updateEconomicStatus() {
+            // 인플레이션 변동
+            gameState.inflation += (Math.random() - 0.5) * 1;
+            gameState.inflation = Math.max(0, Math.min(gameState.inflation, 10));
+            
+            // 물가 상승 적용
+            gameState.monthlyExpense *= (1 + gameState.inflation / 100);
+            
+            // 경제 상태 결정
+            if (gameState.unemployment > 7) {
+                gameState.economyStatus = '불황';
+            } else if (gameState.unemployment < 3) {
+                gameState.economyStatus = '호황';
+            } else {
+                gameState.economyStatus = '안정';
+            }
+        }
+
+        // 나이에 따른 건강 감소
+        function ageHealthDecline() {
+            if (gameState.age > 30) {
+                gameState.health -= Math.random() * 2;
+            }
+            if (gameState.age > 50) {
+                gameState.health -= Math.random() * 3;
+            }
+            if (gameState.age > 65) {
+                gameState.health -= Math.random() * 5;
+                gameState.monthlyExpense += 50000; // 의료비 증가
+            }
+            
+            gameState.health = Math.max(0, gameState.health);
+        }
+
+        // 게임 오버 체크
+        function checkGameOver() {
+            if (gameState.health <= 0) {
+                showGameOver('건강이 0이 되어 사망했습니다.');
+                return true;
+            }
+            
+            if (gameState.cash < -10000000) {
+                showGameOver('부채가 1억원을 초과하여 파산했습니다.');
+                return true;
+            }
+            
+            if (gameState.age >= 80) {
+                // 80세 이후 매년 사망 확률 증가
+                const deathProbability = Math.min(0.3, (gameState.age - 80) * 0.05 + 0.05);
+                if (Math.random() < deathProbability) {
+                    showGameOver('자연수명을 다하여 평화롭게 세상을 떠났습니다.');
+                    return true;
+                }
+            }
+            
+            return false;
+        }
+
+        // 게임 오버 표시
+        function showGameOver(reason) {
+            clearInterval(gameInterval);
+            
+            const totalWealth = gameState.cash - gameState.debt;
+            const lifeScore = calculateLifeScore();
+            
+            document.getElementById('gameOverContent').innerHTML = `
+                <div class="background-info">
+                    <h3>${reason}</h3>
+                    <div class="family-wealth">최종 나이: ${gameState.age}세</div>
+                </div>
+                
+                <div style="text-align: left; margin: 20px 0;">
+                    <h4>📊 인생 결산</h4>
+                    <p><strong>가족 배경:</strong> ${gameState.familyBackground}</p>
+                    <p><strong>최종 직업:</strong> ${gameState.currentJob}</p>
+                    <p><strong>총 자산:</strong> ${totalWealth.toLocaleString()}원</p>
+                    <p><strong>교육 수준:</strong> ${gameState.education.toFixed(1)}/100</p>
+                    <p><strong>경력:</strong> ${gameState.experience.toFixed(1)}년</p>
+                    <p><strong>최종 건강:</strong> ${gameState.health.toFixed(1)}</p>
+                    <p><strong>최종 행복도:</strong> ${gameState.happiness.toFixed(1)}</p>
+                    <p><strong>인생 점수:</strong> ${lifeScore}점</p>
+                    
+                    <h4>💡 인생 평가</h4>
+                    <p>${getLifeAdvice(totalWealth, lifeScore, gameState.familyBackground)}</p>
+                    
+                    <h4>🎓 금융 리터러시 교훈</h4>
+                    <p>${getFinancialLessons()}</p>
+                </div>
+            `;
+            
+            document.getElementById('gameOverModal').style.display = 'block';
+        }
+
+        // 인생 점수 계산
+        function calculateLifeScore() {
+            let score = 0;
+            score += Math.max(0, gameState.cash / 100000); // 자산 점수
+            score += gameState.education * 3; // 교육 점수
+            score += gameState.experience * 5; // 경력 점수
+            score += gameState.age * 2; // 생존 점수
+            score += gameState.health; // 건강 점수
+            score += gameState.happiness; // 행복 점수
+            
+            // 가족 배경 보정 (불평등 현실 반영)
+            if (gameState.familyBackground === '저소득층') {
+                score *= 1.5; // 저소득층 가산점
+            }
+            
+            return Math.round(score);
+        }
+
+        // 인생 조언
+        function getLifeAdvice(wealth, score, background) {
+            if (background === '저소득층' && wealth > 50000000) {
+                return "어려운 환경을 극복하고 성공한 인생입니다! 계층 이동의 좋은 사례가 되었습니다.";
+            } else if (background === '고소득층' && wealth < 10000                { question: "복소수 i² = ?", options: ["1", "-1", "i", "0"], correct: 1, level: 5 }
+            ],
+            social: [
+                { question: "우리나라의 수도는?", options: ["부산", "서울", "대구", "인천"], correct: 1, level: 1 },
+                { question: "한국전쟁이 일어난 해는?", options: ["1948년", "1950년", "1952년", "1945년"], correct: 1, level: 1 },
+                { question: "태극기의 색깔은?", options: ["빨강, 파랑, 검정", "빨강, 파랑, 흰색", "빨강, 노랑, 파랑", "초록, 빨강, 흰색"], correct: 1, level: 1 },
+                { question: "조선을 건국한 사람은?", options: ["이성계", "왕건", "박혁거세", "단군"], correct: 0, level: 1 },
+                { question: "세종대왕이 만든 것은?", options: ["한자", "한글", "한문", "한국어"], correct: 1, level: 2 },
+                { question: "임진왜란이 일어난 시기는?", options: ["1590년대", "1592년", "1594년", "1598년"], correct: 1, level: 2 },
+                { question: "고구려, 백제, 신라를 통틀어 부르는 말은?", options: ["삼국", "삼한", "삼국통일", "삼국시대"], correct: 0, level: 2 },
+                { question: "을사늑약이 체결된 해는?", options: ["1904년", "1905년", "1906년", "1907년"], correct: 1, level: 2 },
+                { question: "대한민국 임시정부가 설립된 곳은?", options: ["중국 상하이", "중국 베이징", "러시아", "미국"], correct: 0, level: 3 },
+                { question: "6·25 전쟁 때 유엔군 총사령관은?", options: ["아이젠하워", "맥아더", "패튼", "마셜"], correct: 1, level: 3 },
+                { question: "경제 발전 계획 중 '새마을 운동'을 시행한 대통령은?", options: ["이승만", "박정희", "전두환", "김대중"], correct: 1, level: 3 },
+                { question: "1988년 서울올림픽의 마스코트는?", options: ["호돌이", "수호랑", "반다비", "토리"], correct: 0, level: 3 },
+                { question: "헌법재판소가 설치된 해는?", options: ["1987년", "1988년", "1989년", "1990년"], correct: 1, level: 4 },
+                { question: "IMF 외환위기가 발생한 해는?", options: ["1996년", "1997년", "1998년", "1999년"], correct: 1, level: 4 },
+                { question: "남북 정상회담이 처음 열린 해는?", options: ["1998년", "2000년", "2002년", "2007년"], correct: 1, level: 4 },
+                { question: "현재 대한민국 헌법은 몇 번째 헌법인가?", options: ["8차", "9차", "10차", "11차"], correct: 1, level: 4 },
+                { question: "한국의 OECD 가입 연도는?", options: ["1995년", "1996년", "1997년", "1998년"], correct: 1, level: 5 },
+                { question: "6공화국이 시작된 해는?", options: ["1987년", "1988년", "1993년", "1998년"], correct: 1, level: 5 },
+                { question: "한국 최초의 노벨상 수상자는?", options: ["김대중", "김영삼", "노무현", "문재인"], correct: 0, level: 5 },
+                { question: "한국이 월드컵 4강에 진출한 해는?", options: ["1998년", "2002년", "2006년", "2010년"], correct: 1, level: 5 }
+            ],
+            science: [
+                { question: "물의 화학식은?", options: ["H2O", "CO2", "O2", "H2"], correct: 0, level: 1 },
+                { question: "지구에서 가장 가까운 별은?", options: ["달", "태양", "화성", "금성"], correct: 1, level: 1 },
+                { question: "사람의 체온은 보통 몇 도인가?", options: ["35도", "36.5도", "37.5도", "38도"], correct: 1, level: 1 },
+                { question: "광합성을 하는 식물의 부분은?", options: ["뿌리", "줄기", "잎", "꽃"], correct: 2, level: 1 },
+                { question: "산소의 화학 기호는?", options: ["O", "O2", "Ox", "On"], correct: 0, level: 2 },
+                { question: "혈액의 순환을 담당하는 기관은?", options: ["폐", "심장", "간", "신장"], correct: 1, level: 2 },
+                { question: "지구의 자전 주기는?", options: ["12시간", "24시간", "48시간", "1주일"], correct: 1, level: 2 },
+                { question: "DNA의 이중나선 구조를 발견한 사람은?", options: ["다윈", "멘델", "왓슨과 크릭", "파스퇴르"], correct: 2, level: 2 },
+                { question: "원자의 중심에 있는 것은?", options: ["전자", "양성자", "중성자", "핵"], correct: 3, level: 3 },
+                { question: "중력을 발견한 과학자는?", options: ["갈릴레이", "뉴턴", "아인슈타인", "코페르니쿠스"], correct: 1, level: 3 },
+                { question: "세포 분열의 종류가 아닌 것은?", options: ["체세포분열", "감수분열", "핵분열", "광합성"], correct: 3, level: 3 },
+                { question: "전기의 단위는?", options: ["와트", "볼트", "암페어", "모두 맞음"], correct: 3, level: 3 },
+                { question: "상대성 이론을 발표한 과학자는?", options: ["뉴턴", "아인슈타인", "보어", "하이젠베르크"], correct: 1, level: 4 },
+                { question: "DNA를 구성하는 염기가 아닌 것은?", options: ["아데닌", "구아닌", "류신", "티민"], correct: 2, level: 4 },
+                { question: "광속은 초당 약 몇 km인가?", options: ["30만 km", "300만 km", "3천만 km", "3억 km"], correct: 0, level: 4 },
+                { question: "주기율표에서 원자번호 1번 원소는?", options: ["헬륨", "수소", "리튬", "탄소"], correct: 1, level: 4 },
+                { question: "진화론을 최초로 체계화한 학자는?", options: ["라마르크", "다윈", "멘델", "왓슨"], correct: 1, level: 5 },
+                { question: "양자역학의 불확정성 원리를 제시한 사람은?", options: ["아인슈타인", "보어", "하이젠베르크", "슈뢰딩거"], correct: 2, level: 5 },
+                { question: "PCR 기법은 무엇을 증폭하는가?", options: ["단백질", "DNA", "RNA", "효소"], correct: 1, level: 5 },
+                { question: "블랙홀의 존재를 예측한 이론은?", options: ["양자역학", "상대성이론", "열역학", "전자기학"], correct: 1, level: 5 }
+            ],
+            finance: [
+                { question: "은행에서 돈을 빌리면 내야 하는 것은?", options: ["수수료", "이자", "세금", "보험료"], correct: 1, level: 1 },
+                { question: "1년에 100만원을 연 5% 이자로 예금하면 1년 후 받는 이자는?", options: ["5만원", "10만원", "15만원", "20만원"], correct: 0, level: 1 },
+                { question: "신용카드로 결제하면 나중에 해야 할 일은?", options: ["돈 갚기", "이자 받기", "세금 내기", "아무것도 안함"], correct: 0, level: 1 },
+                { question: "물가가 오르는 현상을 뭐라고 하나?", options: ["디플레이션", "인플레이션", "스태그플레이션", "리세션"], correct: 1, level: 1 },
+                { question: "복리의 특징은?", options: ["이자에 이자가 붙는다", "이자가 일정하다", "이자가 없다", "원금만 돌려준다"], correct: 0, level: 2 },
+                { question: "주식의 가격이 오르면 투자자는?", options: ["손해", "이익", "변화없음", "파산"], correct: 1, level: 2 },
+                { question: "예금자보호법에 의해 보호받는 금액은?", options: ["1천만원", "3천만원", "5천만원", "1억원"], correct: 2, level: 2 },
+                { question: "신용등급이 낮으면?", options: ["이자율이 낮아진다", "이자율이 높아진다", "변화없다", "돈을 못빌린다"], correct: 1, level: 2 },
+                { question: "ETF는 무엇의 줄임말인가?", options: ["Exchange Traded Fund", "Electronic Trading Fund", "Equity Trading Fund", "Emergency Trading Fund"], correct: 0, level: 3 },
+                { question: "PER이 10이라는 것은?", options: ["수익률이 10%", "주가가 주당순이익의 10배", "배당률이 10%", "이자율이 10%"], correct: 1, level: 3 },
+                { question: "분산투자의 목적은?", options: ["수익 극대화", "위험 감소", "세금 절약", "거래 수수료 절약"], correct: 1, level: 3 },
+                { question: "중앙은행이 기준금리를 올리면?", options: ["경기 부양", "인플레이션 억제", "실업률 감소", "환율 하락"], correct: 1, level: 3 },
+                { question: "헤지펀드의 특징이 아닌 것은?", options: ["고위험 고수익", "소수 투자자 대상", "다양한 투자전략", "원금 보장"], correct: 3, level: 4 },
+                { question: "파생상품이 아닌 것은?", options: ["선물", "옵션", "스왑", "주식"], correct: 3, level: 4 },
+                { question: "벤처캐피털의 주요 투자 대상은?", options: ["대기업", "중소기업", "스타트업", "부동산"], correct: 2, level: 4 },
+                { question: "시가총액이 의미하는 것은?", options: ["회사의 매출액", "회사의 시장가치", "회사의 순이익", "회사의 부채"], correct: 1, level: 4 },
+                { question: "CDS(Credit Default Swap)는?", options: ["신용위험 보험", "주식 옵션", "외환 선물", "금리 스왑"], correct: 0, level: 5 },
+                { question: "효율적 시장 가설의 내용은?", options: ["모든 정보가 주가에 반영됨", "시장은 항상 상승함", "투자자는 합리적임", "정부가 시장을 통제함"], correct: 0, level: 5 },
+                { question: "VAR(Value at Risk)이 측정하는 것은?", options: ["기대수익률", "최대 손실 가능액", "배당수익률", "거래량"], correct: 1, level: 5 },
+                { question: "블랙-숄즈 모델이 사용되는 분야는?", options: ["주식 평가", "옵션 가격 산정", "채권 평가", "부동산 평가"], correct: 1, level: 5 }
+            ]
+        };
+
+        // 직업 데이터
+        const careers = [
+            // 안정형 직업
+            { name: '편의점 알바', salary: 1200000, variance: 0.05, requirements: { education: 0 }, type: 'stable', description: '시급 기반, 안정적 수입' },
+            { name: '공무원 9급', salary: 2800000, variance: 0.03, requirements: { education: 40 }, type: 'stable', description: '평생 안정, 연금 보장' },
+            { name: '대기업 사무직', salary: 4500000, variance: 0.08, requirements: { education: 70 }, type: 'stable', description: '복리후생 우수, 승진 기회' },
+            { name: '의사', salary: 12000000, variance: 0.05, requirements: { education: 95 }, type: 'stable', description: '고수입, 사회적 지위' },
+            { name: '변호사', salary: 8000000, variance: 0.10, requirements: { education: 90 }, type: 'stable', description: '전문직, 높은 수입' },
+            { name: '교사', salary: 3200000, variance: 0.03, requirements: { education: 75 }, type: 'stable', description: '방학, 연금, 안정성' },
+
+            // 변동형 직업
+            { name: '영업사원', salary: 3000000, variance: 0.30, requirements: { education: 30 }, type: 'variable', description: '성과급, 높은 변동성' },
+            { name: '부동산 중개사', salary: 2500000, variance: 0.40, requirements: { education: 20 }, type: 'variable', description: '중개수수료, 경기 민감' },
+            { name: '보험설계사', salary: 2200000, variance: 0.35, requirements: { education: 25 }, type: 'variable', description: '수수료 기반, 인맥 중요' },
+            { name: '프리랜서 디자이너', salary: 2800000, variance: 0.50, requirements: { education: 50 }, type: 'variable', description: '프로젝트 기반, 불안정' },
+
+            // 고위험 직업
+            { name: '유튜버', salary: 800000, variance: 1.00, requirements: { education: 0 }, type: 'high_risk', description: '광고수익, 극도로 불안정' },
+            { name: '창업 (스타트업)', salary: 0, variance: 2.00, requirements: { education: 40 }, type: 'high_risk', description: '무급 → 대박 or 쪽박' },
+            { name: '전문 투자자', salary: 1000000, variance: 1.50, requirements: { education: 80 }, type: 'high_risk', description: '투자 수익, 큰 위험' },
+            { name: '예술가', salary: 600000, variance: 0.80, requirements: { education: 30 }, type: 'high_risk', description: '작품 활동, 불규칙 수입' },
+
+            // 육체 직업
+            { name: '건설 현장직', salary: 3500000, variance: 0.15, requirements: { education: 0 }, type: 'physical', description: '고임금, 나이 제한 있음' },
+            { name: '택시 기사', salary: 2300000, variance: 0.20, requirements: { education: 0 }, type: 'physical', description: '운행 수입, 체력 필요' },
+            { name: '요리사', salary: 2600000, variance: 0.15, requirements: { education: 10 }, type: 'physical', description: '경력 중요, 체력 소모' },
+            { name: '배달원', salary: 1800000, variance: 0.25, requirements: { education: 0 }, type: 'physical', description: '배달 수수료, 날씨 영향' }
+        ];
+
+        // 랜덤 이벤트 정의
+        const lifeEvents = {
+            accidents: [
+                { name: '교통사고', probability: 0.08, effects: { health: -30, cash: -3000000 }, message: '교통사고로 병원비 300만원이 발생했습니다.', severity: 'major' },
+                { name: '산업재해', probability: 0.03, effects: { health: -40, cash: -5000000 }, message: '산업재해로 장기 치료가 필요합니다.', severity: 'major' },
+                { name: '화재사고', probability: 0.02, effects: { health: -20, cash: -10000000 }, message: '화재로 재산 피해가 발생했습니다.', severity: 'major' },
+                { name: '강도 피해', probability: 0.01, effects: { health: -10, cash: 'half' }, message: '강도를 당해 현금의 절반을 잃었습니다.', severity: 'moderate' }
+            ],
+            diseases: [
+                { name: '감기', probability: 0.20, effects: { health: -5, cash: -50000 }, message: '감기에 걸려 병원비가 발생했습니다.', severity: 'minor' },
+                { name: '맹장염', probability: 0.03, effects: { health: -15, cash: -2000000 }, message: '맹장염 수술을 받았습니다.', severity: 'moderate' },
+                { name: '당뇨병', probability: 0.02, effects: { health: -10, monthlyExpense: 1000000 }, message: '당뇨병 진단을 받아 매월 치료비가 발생합니다.', severity: 'chronic' },
+                { name: '암 진단', probability: 0.01, effects: { health: -50, cash: -20000000 }, message: '암 진단을 받아 큰 치료비가 발생했습니다.', severity: 'critical', survival: 0.7 },
+                { name: '심장병', probability: 0.015, effects: { health: -30, cash: -10000000 }, message: '심장병으로 수술을 받았습니다.', severity: 'critical', survival: 0.85 }
+            ],
+            positive: [
+                { name: '소액 복권 당첨', probability: 0.05, effects: { cash: 1000000, happiness: 20 }, message: '복권에 당첨되어 100만원을 받았습니다!', severity: 'good' },
+                { name: '대박 복권 당첨', probability: 0.001, effects: { cash: 500000000, happiness: 50 }, message: '로또 1등에 당첨되었습니다! 5억원!', severity: 'jackpot' },
+                { name: '승진', probability: 0.15, effects: { monthlyIncome: 500000, happiness: 15 }, message: '승진하여 월급이 50만원 인상되었습니다!', severity: 'good' },
+                { name: '성과급', probability: 0.10, effects: { cash: 'bonus' }, message: '우수한 성과로 보너스를 받았습니다!', severity: 'good' },
+                { name: '좋은 만남', probability: 0.08, effects: { happiness: 25, monthlyExpense: 200000 }, message: '좋은 사람과 만나 행복하지만 데이트 비용이 늘었습니다.', severity: 'good' }
+            ],
+            social: [
+                { name: '경제 위기', probability: 0.02, effects: { unemployment: 3, salaryMultiplier: 0.8 }, message: '경제 위기로 모든 급여가 20% 삭감되었습니다.', severity: 'crisis' },
+                { name: '경제 호황', probability: 0.02, effects: { unemployment: -2, salaryMultiplier: 1.15 }, message: '경제 호황으로 모든 급여가 15% 인상되었습니다.', severity: 'boom' },
+                { name: '전염병 유행', probability: 0.01, effects: { health: -5, medicalJobBonus: 1.5 }, message: '전염병이 유행하여 의료진 수요가 급증했습니다.', severity: 'pandemic' },
+                { name: '기술 혁신', probability: 0.03, effects: { itJobBonus: 1.4, oldJobPenalty: 0.7 }, message: '기술 혁신으로 IT업계는 호황, 전통 업계는 타격을 받았습니다.', severity: 'innovation' }
+            ]
+        };
+
+        // 모달 닫기
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        // 이벤트 로그 추가
+        function addEventLog(message, type) {
+            const eventLog = document.getElementById('eventLog');
+            const eventItem = document.createElement('div');
+            eventItem.className = `event-item event-${type}`;
+            eventItem.textContent = `[${gameState.age}세] ${message}`;
+            
+            eventLog.appendChild(eventItem);
+            eventLog.scrollTop = eventLog.scrollHeight;
+            
+            // 로그가 너무 많으면 오래된 것 제거
+            const eventItems = eventLog.querySelectorAll('.event-item');
+            if (eventItems.length > 30) {
+                eventItems[0].remove();
+            }
+        }
+
+        // 화면 업데이트
+        function updateDisplay() {
+            // 시간 표시
+            document.getElementById('timeDisplay').textContent = `나이: ${gameState.age}세`;
+            document.getElementById('lifeStage').textContent = `${gameState.lifeStage} ${gameState.yearInStage}학년`;
+            
+            // 재정 상태
+            document.getElementById('cash').textContent = `₩${gameState.cash.toLocaleString()}`;
+            document.getElementById('monthlyIncome').textContent = `₩${gameState.monthlyIncome.toLocaleString()}`;
+            document.getElementById('monthlyExpense').textContent = `₩${Math.round(gameState.monthlyExpense).toLocaleString()}`;
+            document.getElementById('debt').textContent = `₩${gameState.debt.toLocaleString()}`;
+            
+            // 캐릭터 상태
+            document.getElementById('healthValue').textContent = Math.round(gameState.health);
+            document.getElementById('healthBar').style.width = `${Math.max(0, gameState.health)}%`;
+            
+            document.getElementById('happinessValue').textContent = Math.round(gameState.happiness);
+            document.getElementById('happinessBar').style.width = `${Math.max(0, gameState.happiness)}%`;
+            
+            document.getElementById('educationValue').textContent = `${Math.round(gameState.education)}/100`;
+            document.getElementById('educationBar').style.width = `${Math.min(100, gameState.education)}%`;
+            
+            // 직업 정보
+            document.getElementById('currentJob').textContent = gameState.currentJob;
+            document.getElementById('experience').textContent = `${gameState.experience.toFixed(1)}년`;
+            document.getElementById('familyBackground').textContent = gameState.familyBackground;
+            
+            // 경제 상황
+            document.getElementById('economyStatus').textContent = gameState.economyStatus;
+            document.getElementById('unemploymentRate').textContent = `${gameState.unemployment.toFixed(1)}%`;
+            document.getElementById('inflationRate').textContent = `${gameState.inflation.toFixed(1)}%`;
+            
+            // 진행 상태 표시
+            const autoProgress = document.getElementById('autoProgress');
+            if (gameState.isPaused) {
+                autoProgress.textContent = '일시정지됨';
+                autoProgress.style.background = 'rgba(220,53,69,0.8)';
+            } else {
+                autoProgress.textContent = `자동 진행 중... (${gameState.gameSpeed}x 속도)`;
+                autoProgress.style.background = 'rgba(0,0,0,0.8)';
+            }
+        }
+
+        // 게임 시작
+        function startGame() {
+            gameState.playerName = document.getElementById('playerName').value || '김인생';
+            determineFamilyBackground();
+            closeModal('startModal');
+            
+            // 자동 진행 시작
+            startAutoProgress();
+            updateDisplay();
+            addEventLog(`${gameState.playerName}님의 인생이 시작됩니다! 가족 배경: ${gameState.familyBackground}`, 'neutral');
+        }
+
+        // 가족 배경 결정
+        function determineFamilyBackground() {
+            const rand = Math.random() * 100;
+            if (rand < 5) {
+                gameState.familyBackground = '고소득층';
+                gameState.familyWealth = Math.random() * 50000000 + 20000000;
+                gameState.cash = Math.random() * 5000000 + 3000000;
+                gameState.monthlyExpense = 200000;
+            } else if (rand < 65) {
+                gameState.familyBackground = '중산층';
+                gameState.familyWealth = Math.random() * 10000000 + 5000000;
+                gameState.cash = Math.random() * 1000000 + 500000;
+                gameState.monthlyExpense = 150000;
+            } else {
+                gameState.familyBackground = '저소득층';
+                gameState.familyWealth = Math.random() * 2000000 + 1000000;
+                gameState.cash = Math.random() * 300000 + 100000;
+                gameState.monthlyExpense = 100000;
+                gameState.monthlyExpense += 300000; // 가족 부양비
+            }
+        }
+
+        // 자동 진행 시작
+        function startAutoProgress() {
+            if (gameInterval) clearInterval(gameInterval);
+            
+            gameInterval = setInterval(() => {
+                if (!gameState.isPaused) {
+                    progressYear();
+                }
+            }, 1500 / gameState.gameSpeed); // 1.5초 = 1년, 속도에 따라 조정
+        }
+
+        // 1년 진행
+        function progressYear() {
+            gameState.age++;
+            gameState.year++;
+            
+            // 월 지출 처리
+            gameState.cash -= gameState.monthlyExpense * 12;
+            
+            // 수입 처리 (직업이 있다면)
+            if (gameState.hasJob) {
+                processJobIncome();
+            }
+            
+            // 학교 진행 처리
+            handleEducationProgress();
+            
+            // 랜덤 이벤트 처리
+            processRandomEvents();
+            
+            // 경제 상황 변화
+            updateEconomicStatus();
+            
+            // 나이에 따른 건강 감소
+            ageHealthDecline();
+            
+            // 게임 오버 체크
+            if (checkGameOver()) {
+                return;
+            }
+            
+            updateDisplay();
+        }
+
+        // 교육 진행 처리
+        function handleEducationProgress() {
+            let shouldTakeExam = false;
+            
+            if (gameState.age >= 6 && gameState.age <= 11) {
+                // 초등학교
+                gameState.lifeStage = '초등학교';
+                gameState.yearInStage = gameState.age - 5;
+                if (gameState.age === 11) shouldTakeExam = true;
+            } else if (gameState.age >= 12 && gameState.age <= 14) {
+                // 중학교
+                gameState.lifeStage = '중학교';
+                gameState.yearInStage = gameState.age - 11;
+                if (gameState.age === 14) shouldTakeExam = true;
+            } else if (gameState.age >= 15 && gameState.age <= 17) {
+                // 고등학교
+                gameState.lifeStage = '고등학교';
+                gameState.yearInStage = gameState.age - 14;
+                
+                // 저소득층은 고등학교부터 아르바이트
+                if (gameState.familyBackground === '저소득층') {
+                    gameState.cash += 800000; // 아르바이트 수입
+                    addEventLog('아르바이트로 80만원을 벌었습니다.', 'neutral');
+                }
+                
+                if (gameState.age === 17) shouldTakeExam = true;
+            } else if (gameState.age >= 18 && gameState.age <= 21) {
+                // 대학교
+                gameState.lifeStage = '대학교';
+                gameState.yearInStage = gameState.age - 17;
+                
+                // 대학 등록금
+                let tuition = 8000000;
+                if (gameState.familyBackground === '고소득층') {
+                    // 등록금 무료
+                } else if (gameState.familyBackground === '중산층') {
+                    gameState.cash -= tuition * 0.7; // 30% 지원
+                    if (gameState.cash < 0) {
+                        gameState.debt += Math.abs(gameState.cash);
+                        gameState.cash = 0;
+                    }
+                } else {
+                    gameState.debt += tuition; // 전액 대출
+                }
+                
+                if (gameState.age === 21) shouldTakeExam = true;
+            } else if (gameState.age === 22 && !gameState.hasJob) {
+                // 졸업 후 취업
+                pauseGameForJobSelection();
+                return;
+            }
+            
+            if (shouldTakeExam) {
+                pauseGameForExam();
+            }
+        }
+
+        // 시험 일시정지
+        function pauseGameForExam() {
+            gameState.isPaused = true;
+            showExam();
+        }
+
+        // 취업 선택 일시정지
+        function pauseGameForJobSelection() {
+            gameState.isPaused = true;
+            showJobSelection();
+        }
+
+        // 시험 표시
+        function showExam() {
+            const stage = gameState.lifeStage;
+            const examTitle = `${stage} 졸업 시험`;
+            
+            document.getElementById('examTitle').textContent = examTitle;
+            
+            // 단계별 문제 선택
+            let availableQuestions = [];
+            if (stage === '초등학교') {
+                availableQuestions = [...questionBank.korean.filter(q => q.level <= 2), 
+                                   ...questionBank.math.filter(q => q.level <= 2)];
+            } else if (stage === '중학교') {
+                availableQuestions = [...questionBank.korean.filter(q => q.level <= 3), 
+                                   ...questionBank.math.filter(q => q.level <= 3),
+                                   ...questionBank.social.filter(q => q.level <= 3),
+                                   ...questionBank.science.filter(q => q.level <= 3)];
+            } else if (stage === '고등학교') {
+                availableQuestions = Object.values(questionBank).flat().filter(q => q.level <= 4);
+            } else if (stage === '대학교') {
+                availableQuestions = Object.values(questionBank).flat();
+            }
+            
+            // 랜덤 문제 선택
+            const question = availableQuestions[Math.floor(Math.random() * availableQuestions.length)];
+            gameState.currentExam = question;
+            
+            document.getElementById('quizQuestion').textContent = question.question;
+            
+            // 힌트 버튼 (고소득층만)
+            const hintButton = document.getElementById('hintButton');
+            if (gameState.familyBackground === '고소득층') {
+                hintButton.innerHTML = '<button class="btn btn-warning" onclick="showHint()">💡 과외 힌트</button>';
+            } else {
+                hintButton.innerHTML = '';
+            }
+            
+            // 선택지 표시
+            const optionsDiv = document.getElementById('quizOptions');
+            optionsDiv.innerHTML = '';
+            
+            question.options.forEach((option, index) => {
+                const optionDiv = document.createElement('div');
+                optionDiv.className = 'quiz-option';
+                optionDiv.textContent = option;
+                optionDiv.onclick = () => selectAnswer(index, optionDiv);
+                optionsDiv.appendChild(optionDiv);
+            });
+            
+            document.getElementById('examModal').style.display = 'block';
+        }
+
+        // 답안 선택
+        function selectAnswer(index, element) {
+            document.querySelectorAll('.quiz-option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            element.classList.add('selected');
+            gameState.selectedAnswer = index;
+        }
+
+        // 힌트 표시 (고소득층 특권)
+        function showHint() {
+            const correctAnswer = gameState.currentExam.options[gameState.currentExam.correct];
+            document.getElementById('quizHint').innerHTML = `💡 과외 선생님 힌트: 정답은 "${correctAnswer}"입니다!`;
+            document.getElementById('quizHint').style.display = 'block';
+        }
+
+        // 답안 제출
+        function submitAnswer() {
+            if (gameState.selectedAnswer === null) {
+                alert('답안을 선택해주세요!');
+                return;
+            }
+            
+            const isCorrect = gameState.selectedAnswer === gameState.currentExam.correct;
+            let educationGain = 0;
+            
+            if (isCorrect) {
+                educationGain = Math.random() * 15 + 10;
+                gameState.happiness += 10;
+                addEventLog(`시험에 합격했습니다! 교육 점수 +${educationGain.toFixed(1)}`, 'positive');
+            } else {
+                educationGain = Math.random() * 8 + 3;
+                gameState.happiness -= 5;
+                addEventLog(`시험에서 아쉬운 결과를 얻었습니다. 교육 점수 +${educationGain.toFixed(1)}`, 'neutral');
+            }
+            
+            // 저소득층은 아르바이트로 인한 공부시간 부족 (교육 점수 50% 감소)
+            if (gameState.familyBackground === '저소득층' && gameState.age >= 15) {
+                educationGain *= 0.5;
+                addEventLog('아르바이트로 인한 공부시간 부족으로 성과가 제한되었습니다.', 'negative');
+            }
+            
+            gameState.education += educationGain;
+            gameState.education = Math.min(gameState.education, 100);
+            
+            closeModal('examModal');
+            gameState.selectedAnswer = null;
+            gameState.isPaused = false;
+            updateDisplay();
+        }
+
+        // 직업 선택 표시
+        function showJobSelection() {
+            const availableCareers = careers.filter(career => {
+                let available = gameState.education >= career.requirements.education;
+                
+                // 가족 배경에 따른 추가 조건
+                if (gameState.familyBackground === '고소득층') {
+                    // 고소득층은 모든 직업 접근 가능 + 인맥으로 고급 직업 우선 추천
+                    return true;
+                } else if (gameState.familyBackground === '중산층') {
+                    return available;
+                } else {
+                    // 저소득층은 고급 직업 제한
+                    if (career.salary > 6000000) {
+                        return available && Math.random() < 0.3; // 30% 확률로만 기회
+                    }
+                    return available;
+                }
+            });
+            
+            const careerGrid = document.getElementById('careerGrid');
+            careerGrid.innerHTML = '';
+            
+            // 가족 배경에 따른 추천 직업 정렬
+            let sortedCareers = [...availableCareers];
+            if (gameState.familyBackground === '고소득층') {
+                sortedCareers.sort((a, b) => b.salary - a.salary); // 고소득 직업 우선
+            } else if (gameState.familyBackground === '저소득층') {
+                sortedCareers = sortedCareers.filter(c => c.type !== 'stable' || c.salary < 5000000);
+            }
+            
+            sortedCareers.forEach(career => {
+                const careerDiv = document.createElement('div');
+                careerDiv.className = 'career-card';
+                
+                let salaryColor = career.type === 'stable' ? '#28a745' : 
+                                career.type === 'variable' ? '#ffc107' : 
+                                career.type === 'high_risk' ? '#dc3545' : '#6c757d';
+                
+                careerDiv.innerHTML = `
+                    <h4 style="color: ${salaryColor};">${career.name}</h4>
+                    <p><strong>월급:</strong> ${career.salary.toLocaleString()}원</p>
+                    <p><strong>안정성:</strong> ${career.type === 'stable' ? '높음' : career.type === 'variable' ? '보통' : '낮음'}</p>
+                    <p><small>${career.description}</small></p>
+                `;
+                
+                careerDiv.onclick = () => selectCareer(career, careerDiv);
+                careerGrid.appendChild(careerDiv);
+            });
+            
+            document.getElementById('jobModal').style.display = 'block';
+        }
+
+        // 직업 선택
+        function selectCareer(career, element) {
+            document.querySelectorAll('.career-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            element.classList.add('selected');
+            gameState.selectedCareer = career;
+        }
+
+        // 직업 확정
+        function selectJob() {
+            if (!gameState.selectedCareer) {
+                alert('직업을 선택해주세요!');
+                return;
+            }
+            
+            gameState.currentJob = gameState.selectedCareer.name;
+            gameState.monthlyIncome = gameState.selectedCareer.salary;
+            gameState.hasJob = true;
+            
+            // 가족 배경에 따른 추가 혜택
+            if (gameState.familyBackground === '고소득층') {
+                if (gameState.selectedCareer.salary > 5000000) {
+                    gameState.monthlyIncome *= 1.2; // 20% 인맥 보너스
+                    addEventLog('가족 인맥으로 더 좋은 조건으로 취업했습니다!', 'positive');
+                }
+                
+                if (gameState.selectedCareer.name === '창업 (스타트업)') {
+                    gameState.cash += 30000000; // 창업 자금 지원
+                    addEventLog('가족으로부터 창업 자금 3천만원을 지원받았습니다!', 'positive');
+                }
+            }
+            
+            addEventLog(`${gameState.selectedCareer.name}으로 취업했습니다! 월급: ${gameState.monthlyIncome.toLocaleString()}원`, 'positive');
+            
+            closeModal('jobModal');
+            gameState.isPaused = false;
+            updateDisplay();
+        }
+
+        // 직업 수입 처리
+        function processJobIncome() {
+            if (!gameState.hasJob) return;
+            
+            const career = careers.find(c => c.name === gameState.currentJob);
+            if (!career) return;
+            
+            // 기본 급여에 변동성 적용
+            let salary = gameState.monthlyIncome;
+            let variationMultiplier = 1 + (Math.random() - 0.5) * 2 * career.variance;
+            
+            // 경험에 따른 보너스
+            salary += gameState.experience * 100000;
+            
+            // 나이 제한 직업 (육체 직업)
+            if (career.type === 'physical' && gameState.age > 50) {
+                const ageDecline = Math.pow(0.95, gameState.age - 50);
+                salary *= ageDecline;
+            }
+            
+            // 최종 수입 계산
+            let yearlyIncome = salary * 12 * variationMultiplier;
+            gameState.cash += yearlyIncome;
+            gameState.experience += 1;
+            
+            // 수입 변동 메시지
+            if (variationMultiplier > 1.2) {
+                addEventLog(`좋은 성과로 올해 수입이 증가했습니다! +${(yearlyIncome - salary * 12).toLocaleString()}원`, 'positive');
+            } else if (variationMultiplier < 0.8) {
+                addEventLog(`올해는 수입이 아쉬웠습니다. ${(salary * 12 - yearlyIncome).toLocaleString()}원 감소`, 'negative');
+            }
+        }
+
+        // 랜덤 이벤트 처리
+        function processRandomEvents() {
+            // 사고류 이벤트
+            lifeEvents.accidents.forEach(event => {
+                if (Math.random() < event.probability) {
+                    applyEvent(event);
+                }
+            });
+            
+            // 질병 이벤트
+            lifeEvents.diseases.forEach(event => {
+                if (Math.random() < event.probability) {
+                    applyEvent(event);
+                }
+            });
+            
+            // 긍정 이벤트
+            lifeEvents.positive.forEach(event => {
+                if (Math.random() < event.probability) {
+                    applyEvent(event);
+                }
+            });
+            
+            // 사회적 이벤트
+            lifeEvents.social.forEach(event => {
+                if (Math.random() < event.probability) {
+                    applyEvent(event);
+                }
+            });
+        }
+
+        // 이벤트 적용
+        function applyEvent(event) {
+            Object.keys(event.effects).forEach(key => {
+                if (key === 'cash') {
+                    if (event.effects[key] === 'half') {
+                        gameState.cash *= 0.5;
+                    } else if (event.effects[key] === 'bonus') {
+                        gameState.cash += gameState.monthlyIncome * (Math.random() * 3 + 1);
+                    } else {
+                        gameState.cash += event.effects[key];
+                    }
+                } else if (key === 'health') {
+                    gameState.health += event.effects[key];
+                } else if (key === 'happiness') {
+                    gameState.happiness += event.effects[key];
+                } else if (key === 'monthlyIncome') {
+                    gameState.monthlyIncome += event.effects[key];
+                } else if (key === 'monthlyExpense') {
+                    gameState.monthlyExpense += event.effects[key];
+                } else if (key === 'unemployment') {
+                    gameState.unemployment += event.effects[key];
+                } else if (key === 'salaryMultiplier') {
+                    gameState.monthlyIncome *= event.effects[key];
+                }
+            });
+            
+            // 생존율 체크 (위험한 질병의 경우)
+            if (event.survival && Math.random() > event.survival) {
+                showGameOver(`${event.name}으로 인해 사망했습니다.`);
+                return;
+            }
+            
+            // 가족 배경에 따른 차별적 대응
+            if (event.severity === 'major' || event.severity === 'critical') {
+                if (gameState.familyBackground === '고소득층') {
+                    gameState.cash += event.effects.cash * 0.7; // 70% 가족 지원
+                    addEventLog('가족의 도움으로 의료비 대부분을 지원받았습니다.', 'positive');
+                } else if (gameState.familyBackground === '저소득층') {
+                    gameState.health -= 5; // 추가 건강 악화 (치료 접근성 부족)
+                    addEventLog('충분한 치료를 받지 못해 회복이 더디었습니다.', 'negative');
+                }
+            }
+            
+            addEventLog(event.message, event.severity === 'good' || event.severity === 'jackpot' || event.severity === 'boom' ? 'positive' : 'negative');
+            
+            // 수치 제한
+            gameState.health = Math.max(0, Math.min(gameState.health, 100));
+            gameState.happiness = Math.max(0, Math.min(gameState.happiness, 100));
+            gameState.cash = Math.max(-10000000, gameState.cash); // 최대 부채 1억
+            gameState.unemployment = Math.max(0, gameState.unemployment);
+        }
+
+        // 경제 상황 업데이트
+        function updateEconomicStatus() {
+            // 인플레이션 변동
+            gameState.inflation += (Math.random() - 0.5) * 1;
+            gameState.inflation = Math.max(0, Math.min(gameState.inflation, 10));
+            
+            // 물가 상승 적용
+            gameState.monthlyExpense *= (1 + gameState.inflation / 100);
+            
+            // 경제 상태 결정
+            if (gameState.unemployment > 7) {
+                gameState.economyStatus = '불황';
+            } else if (gameState.unemployment < 3) {
+                gameState.economyStatus = '호황';
+            } else {
+                gameState.economyStatus = '안정';
+            }
+        }
+
+        // 나이에 따른 건강 감소
+        function ageHealthDecline() {
+            if (gameState.age > 30) {
+                gameState.health -= Math.random() * 2;
+            }
+            if (gameState.age > 50) {
+                gameState.health -= Math.random() * 3;
+            }
+            if (gameState.age > 65) {
+                gameState.health -= Math.random() * 5;
+                gameState.monthlyExpense += 50000; // 의료비 증가
+            }
+            
+            gameState.health = Math.max(0, gameState.health);
+        }
+
+        // 게임 오버 체크
+        function checkGameOver() {
+            if (gameState.health <= 0) {
+                showGameOver('건강이 0이 되어 사망했습니다.');
+                return true;
+            }
+            
+            if (gameState.cash < -10000000) {
+                showGameOver('부채가 1억원을 초과하여 파산했습니다.');
+                return true;
+            }
+            
+            if (gameState.age >= 80) {
+                // 80세 이후 매년 사망 확률 증가
+                const deathProbability = Math.min(0.3, (gameState.age - 80) * 0.05 + 0.05);
+                if (Math.random() < deathProbability) {
+                    showGameOver('자연수명을 다하여 평화롭게 세상을 떠났습니다.');
+                    return true;
+                }
+            }
+            
+            return false;
+        }
+
+        // 게임 오버 표시
+        function showGameOver(reason) {
+            clearInterval(gameInterval);
+            
+            const totalWealth = gameState.cash - gameState.debt;
+            const lifeScore = calculateLifeScore();
+            
+            document.getElementById('gameOverContent').innerHTML = `
+                <div class="background-info">
+                    <h3>${reason}</h3>
+                    <div class="family-wealth">최종 나이: ${gameState.age}세</div>
+                </div>
+                
+                <div style="text-align: left; margin: 20px 0;">
+                    <h4>📊 인생 결산</h4>
+                    <p><strong>가족 배경:</strong> ${gameState.familyBackground}</p>
+                    <p><strong>최종 직업:</strong> ${gameState.currentJob}</p>
+                    <p><strong>총 자산:</strong> ${totalWealth.toLocaleString()}원</p>
+                    <p><strong>교육 수준:</strong> ${gameState.education.toFixed(1)}/100</p>
+                    <p><strong>경력:</strong> ${gameState.experience.toFixed(1)}년</p>
+                    <p><strong>최종 건강:</strong> ${gameState.health.toFixed(1)}</p>
+                    <p><strong>최종 행복도:</strong> ${gameState.happiness.toFixed(1)}</p>
+                    <p><strong>인생 점수:</strong> ${lifeScore}점</p>
+                    
+                    <h4>💡 인생 평가</h4>
+                    <p>${getLifeAdvice(totalWealth, lifeScore, gameState.familyBackground)}</p>
+                    
+                    <h4>🎓 금융 리터러시 교훈</h4>
+                    <p>${getFinancialLessons()}</p>
+                </div>
+            `;
+            
+            document.getElementById('gameOverModal').style.display = 'block';
+        }
+
+        // 인생 점수 계산
+        function calculateLifeScore() {
+            let score = 0;
+            score += Math.max(0, gameState.cash / 100000); // 자산 점수
+            score += gameState.education * 3; // 교육 점수
+            score += gameState.experience * 5; // 경력 점수
+            score += gameState.age * 2; // 생존 점수
+            score += gameState.health; // 건강 점수
+            score += gameState.happiness; // 행복 점수
+            
+            // 가족 배경 보정 (불평등 현실 반영)
+            if (gameState.familyBackground === '저소득층') {
+                score *= 1.5; // 저소득층 가산점
+            }
+            
+            return Math.round(score);
+        }
+
+        // 인생 조언
+        function getLifeAdvice(wealth, score, background) {
+            if (background === '저소득층' && wealth > 50000000) {
+                return "어려운 환경을 극복하고 성공한 인생입니다! 계층 이동의 좋은 사례가 되었습니다.";
+            } else if (background === '고소득층' && wealth < 10000000) {
+                return "좋은 환경에도 불구하고 아쉬운 결과입니다. 기회를 더 잘 활용했어야 했습니다.";
+            } else if (wealth < 0) {
+                return "경제적으로 어려운 인생이었습니다. 위험 관리와 안정적인 선택이 중요했습니다.";
+            } else if (wealth > 100000000) {
+                return "경제적으로 매우 성공한 인생입니다! 훌륭한 선택과 운이 함께했습니다.";
+            } else {
+                return "평범하지만 안정적인 인생을 살았습니다. 소소한 행복도 중요한 가치입니다.";
+            }
+        }
+
+        // 금융 교훈
+        function getFinancialLessons() {
+            const lessons = [
+                "교육은 최고의 투자입니다. 지식은 아무도 빼앗을 수 없는 자산입니다.",
+                "안정적인 직업도 중요하지만, 위험을 감수할 용기도 필요합니다.",
+                "가족 배경이 기회에 미치는 영향을 이해하고, 불평등을 줄이려 노력해야 합니다.",
+                "건강이 무너지면 모든 것이 무의미합니다. 건강 관리가 최우선입니다.",
+                "예상치 못한 사고와 질병에 대비한 비상 자금이 필요합니다."
+            ];
+            
+            return lessons[Math.floor(Math.random() * lessons.length)];
+        }
+
+        // 게임 재시작
+        function restartGame() {
+            location.reload();
+        }
+
+        // 일시정지 토글
+        function togglePause() {
+            gameState.isPaused = !gameState.isPaused;
+            const pauseBtn = document.querySelector('.pause-btn');
+            pauseBtn.textContent = gameState.isPaused ? '▶️ 재생' : '⏸️ 일시정지';
+        }
+
+        // 게임 속도 설정
+        function setGameSpeed(speed) {
+            gameState.gameSpeed = speed;
+            document.querySelectorAll('.speed-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            if (gameInterval) {
+                clearInterval(gameInterval);
+                startAutoProgress();
+            }
+        }
+
+        // 모달 닫기
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        // 이벤트 로그 추가
+        function addEventLog(message, type) {
+            const eventLog = document.getElementById('eventLog');
+            const eventItem = document.createElement('div');
+            eventItem.className = `event-item event-${type}`;
+            eventItem.textContent = `[${gameState.age}세] ${message}`;
+            
+            eventLog.appendChild(eventItem);
+            eventLog.scrollTop = eventLog.scrollHeight;
+            
+            // 로그가 너무 많으면 오래된 것 제거
+            const eventItems = eventLog.querySelectorAll('.event-item');
+            if (eventItems.length > 30) {
+                eventItems[0].remove();
+            }
+        }
+
+        // 화면 업데이트
+        function updateDisplay() {
+            // 시간 표시
+            document.getElementById('timeDisplay').textContent = `나이: ${gameState.age}세`;
+            document.getElementById('lifeStage').textContent = `${gameState.lifeStage} ${gameState.yearInStage}학년`;
+            
+            // 재정 상태
+            document.getElementById('cash').textContent = `₩${gameState.cash.toLocaleString()}`;
+            document.getElementById('monthlyIncome').textContent = `₩${gameState.monthlyIncome.toLocaleString()}`;
+            document.getElementById('monthlyExpense').textContent = `₩${Math.round(gameState.monthlyExpense).toLocaleString()}`;
+            document.getElementById('debt').textContent = `₩${gameState.debt.toLocaleString()}`;
+            
+            // 캐릭터 상태
+            document.getElementById('healthValue').textContent = Math.round(gameState.health);
+            document.getElementById('healthBar').style.width = `${Math.max(0, gameState.health)}%`;
+            
+            document.getElementById('happinessValue').textContent = Math.round(gameState.happiness);
+            document.getElementById('happinessBar').style.width = `${Math.max(0, gameState.happiness)}%`;
+            
+            document.getElementById('educationValue').textContent = `${Math.round(gameState.education)}/100`;
+            document.getElementById('educationBar').style.width = `${Math.min(100, gameState.education)}%`;
+            
+            // 직업 정보
+            document.getElementById('currentJob').textContent = gameState.currentJob;
+            document.getElementById('experience').textContent = `${gameState.experience.toFixed(1)}년`;
+            document.getElementById('familyBackground').textContent = gameState.familyBackground;
+            
+            // 경제 상황
+            document.getElementById('economyStatus').textContent = gameState.economyStatus;
+            document.getElementById('unemploymentRate').textContent = `${gameState.unemployment.toFixed(1)}%`;
+            document.getElementById('inflationRate').textContent = `${gameState.inflation.toFixed(1)}%`;
+            
+            // 진행 상태 표시
+            const autoProgress = document.getElementById('autoProgress');
+            if (gameState.isPaused) {
+                autoProgress.textContent = '일시정지됨';
+                autoProgress.style.background = 'rgba(220,53,69,0.8)';
+            } else {
+                autoProgress.textContent = `자동 진행 중... (${gameState.gameSpeed}x 속도)`;
+                autoProgress.style.background = 'rgba(0,0,0,0.8)';
+            }
+        }
+
+        // 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            updateDisplay();
+        });
+
+        // 모달 배경 클릭 시 닫기
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('modal')) {
+                // 게임 시작 모달과 시험 모달은 배경 클릭으로 닫지 않음
+                if (e.target.id !== 'startModal' && e.target.id !== 'examModal') {
+                    e.target.style.display = 'none';
+                }
+            }
+        });
+
+        // 키보드 단축키
+        document.addEventListener('keydown', function(e) {
+            if (document.querySelector('.modal[style*="block"]')) return; // 모달이 열려있으면 무시
+            
+            switch(e.key.toLowerCase()) {
+                case ' ': 
+                    e.preventDefault(); 
+                    togglePause(); 
+                    break;
+                case '1': setGameSpeed(0.5); break;
+                case '2': setGameSpeed(1); break;
+                case '3': setGameSpeed(2); break;
+                case '4': setGameSpeed(5); break;
+            }
+        });
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>인생 시뮬레이션 금융 게임 v2</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        .pause-btn {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid white;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .pause-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .game-area {
+            display: grid;
+            grid-template-columns: 300px 1fr 300px;
+            min-height: 600px;
+        }
+
+        .left-panel, .right-panel {
+            padding: 20px;
+            border-right: 2px solid #eee;
+            background: #f8f9fa;
+        }
+
+        .right-panel {
+            border-right: none;
+            border-left: 2px solid #eee;
+        }
+
+        .center-panel {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .stat-group {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #007bff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 16px;
+            background: #e9ecef;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 5px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+            border-radius: 8px;
+        }
+
+        .health-bar { background: linear-gradient(90deg, #ff6b6b, #ee5a24); }
+        .happiness-bar { background: linear-gradient(90deg, #feca57, #ff9ff3); }
+        .education-bar { background: linear-gradient(90deg, #48dbfb, #0abde3); }
+
+        .time-display {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .life-stage {
+            font-size: 18px;
+            color: #3742fa;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .event-log {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+        }
+
+        .event-item {
+            padding: 8px 12px;
+            margin-bottom: 5px;
+            border-radius: 5px;
+            font-size: 13px;
+            border-left: 3px solid #007bff;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .event-positive { background: #d4edda; border-color: #28a745; }
+        .event-negative { background: #f8d7da; border-color: #dc3545; }
+        .event-neutral { background: #e2e3e5; border-color: #6c757d; }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            margin: 5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(45deg, #28a745, #1e7e34);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(45deg, #ffc107, #e0a800);
+            color: black;
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #dc3545, #c82333);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .career-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .career-card {
+            background: #f8f9fa;
+            border: 2px solid #dee2e6;
+            border-radius: 10px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: left;
+        }
+
+        .career-card:hover {
+            background: #e9ecef;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .career-card.selected {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+
+        .career-card.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: #f1f1f1;
+        }
+
+        .quiz-container {
+            background: #fff3cd;
+            border: 2px solid #ffeaa7;
+            border-radius: 10px;
+            padding: 25px;
+            margin: 20px 0;
+        }
+
+        .quiz-question {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+
+        .quiz-options {
+            display: grid;
+            gap: 10px;
+        }
+
+        .quiz-option {
+            padding: 12px 15px;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 16px;
+        }
+
+        .quiz-option:hover {
+            background: #f0f0f0;
+            border-color: #007bff;
+        }
+
+        .quiz-option.selected {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+
+        .quiz-hint {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 14px;
+            color: #0c5460;
+        }
+
+        .background-info {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .family-wealth {
+            font-size: 20px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        @media (max-width: 1024px) {
+            .game-area {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto 1fr;
+            }
+            
+            .left-panel, .right-panel {
+                border-right: none;
+                border-bottom: 2px solid #eee;
+            }
+        }
+
+        .auto-progress {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            z-index: 100;
+        }
+
+        .speed-control {
+            margin: 10px 0;
+        }
+
+        .speed-btn {
+            padding: 5px 10px;
+            margin: 0 2px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .speed-btn.active {
+            background: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎮 인생 시뮬레이션 금융 게임 v2.0</h1>
+            <p>현실적인 계층사회와 확률적 인생을 경험해보세요!</p>
+            <button class="pause-btn" onclick="togglePause()">⏸️ 일시정지</button>
+        </div>
+
+        <div class="game-area">
+            <div class="left-panel">
+                <div class="time-display" id="timeDisplay">나이: 6세</div>
+                <div class="life-stage" id="lifeStage">초등학교 1학년</div>
+                
+                <div class="stat-group">
+                    <h3>💰 재정 상태</h3>
+                    <div class="stat-item">
+                        <span>현금:</span>
+                        <span id="cash">₩0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>월 수입:</span>
+                        <span id="monthlyIncome">₩0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>월 지출:</span>
+                        <span id="monthlyExpense">₩0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>부채:</span>
+                        <span id="debt">₩0</span>
+                    </div>
+                </div>
+
+                <div class="stat-group">
+                    <h3>👤 캐릭터 상태</h3>
+                    <div class="stat-item">
+                        <span>건강:</span>
+                        <span id="healthValue">100</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill health-bar" id="healthBar" style="width: 100%"></div>
+                    </div>
+                    
+                    <div class="stat-item">
+                        <span>행복도:</span>
+                        <span id="happinessValue">100</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill happiness-bar" id="happinessBar" style="width: 100%"></div>
+                    </div>
+                    
+                    <div class="stat-item">
+                        <span>교육 점수:</span>
+                        <span id="educationValue">0/100</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill education-bar" id="educationBar" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="stat-group">
+                    <h3>🏢 직업 & 경력</h3>
+                    <div class="stat-item">
+                        <span>현재 직업:</span>
+                        <span id="currentJob">학생</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>경력:</span>
+                        <span id="experience">0년</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>가족 배경:</span>
+                        <span id="familyBackground">-</span>
+                    </div>
+                </div>
+
+                <div class="speed-control">
+                    <h4>⏱️ 게임 속도</h4>
+                    <button class="speed-btn" onclick="setGameSpeed(0.5)">0.5x</button>
+                    <button class="speed-btn active" onclick="setGameSpeed(1)">1x</button>
+                    <button class="speed-btn" onclick="setGameSpeed(2)">2x</button>
+                    <button class="speed-btn" onclick="setGameSpeed(5)">5x</button>
+                </div>
+            </div>
+
+            <div class="center-panel">
+                <div id="mainContent">
+                    <h2>인생이 시작됩니다...</h2>
+                    <p>자동으로 시간이 흘러가며 다양한 이벤트가 발생합니다.</p>
+                    <p>중요한 순간에는 선택을 해야 합니다!</p>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="stat-group">
+                    <h3>🌍 사회 상황</h3>
+                    <div class="stat-item">
+                        <span>경제 상태:</span>
+                        <span id="economyStatus">안정</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>실업률:</span>
+                        <span id="unemploymentRate">3.5%</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>인플레이션:</span>
+                        <span id="inflationRate">2.0%</span>
+                    </div>
+                </div>
+
+                <div class="event-log" id="eventLog">
+                    <h4>📋 인생 기록</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 게임 시작 모달 -->
+    <div id="startModal" class="modal" style="display: block;">
+        <div class="modal-content">
+            <h2>🎯 인생 시뮬레이션에 오신 것을 환영합니다!</h2>
+            <p>2시간 동안 한 인생을 살아보며 금융 지식을 배워보세요.</p>
+            
+            <div style="margin: 20px 0;">
+                <label for="playerName" style="display: block; margin-bottom: 10px; font-weight: bold;">캐릭터 이름:</label>
+                <input type="text" id="playerName" placeholder="이름을 입력하세요" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px;" value="김인생">
+            </div>
+            
+            <button class="btn btn-primary" onclick="startGame()" style="width: 100%; padding: 15px; font-size: 16px;">🚀 인생 시작하기</button>
+        </div>
+    </div>
+
+    <!-- 교육 시험 모달 -->
+    <div id="examModal" class="modal">
+        <div class="modal-content">
+            <h2 id="examTitle">학년 시험</h2>
+            <div class="quiz-container">
+                <div class="quiz-question" id="quizQuestion">문제가 여기에 표시됩니다</div>
+                <div id="quizHint" class="quiz-hint" style="display: none;"></div>
+                <div class="quiz-options" id="quizOptions"></div>
+                <div style="text-align: center; margin-top: 20px;">
+                    <button class="btn btn-primary" onclick="submitAnswer()">답안 제출</button>
+                    <span id="hintButton"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 직업 선택 모달 -->
+    <div id="jobModal" class="modal">
+        <div class="modal-content">
+            <h2>💼 직업 선택</h2>
+            <p>당신의 교육 수준과 가족 배경에 따라 선택할 수 있는 직업들입니다:</p>
+            <div class="career-grid" id="careerGrid"></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn btn-primary" onclick="selectJob()">직업 선택</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 이벤트 선택 모달 -->
+    <div id="eventModal" class="modal">
+        <div class="modal-content">
+            <h2 id="eventTitle">인생 이벤트</h2>
+            <div id="eventContent"></div>
+            <div id="eventChoices" style="text-align: center; margin-top: 20px;"></div>
+        </div>
+    </div>
+
+    <!-- 게임 오버 모달 -->
+    <div id="gameOverModal" class="modal">
+        <div class="modal-content">
+            <h2>🎯 인생 종료</h2>
+            <div id="gameOverContent"></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn btn-primary" onclick="restartGame()">다시 시작</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="auto-progress" id="autoProgress">자동 진행 중...</div>
+
+    <script>
+        // 게임 상태
+        let gameState = {
+            playerName: '',
+            age: 6,
+            year: 2024,
+            cash: 0,
+            monthlyIncome: 0,
+            monthlyExpense: 100000, // 기본 생활비
+            debt: 0,
+            health: 100,
+            happiness: 100,
+            education: 0,
+            currentJob: '학생',
+            experience: 0,
+            familyBackground: '',
+            familyWealth: 0,
+            isPaused: false,
+            gameSpeed: 1,
+            currentExam: null,
+            selectedAnswer: null,
+            selectedCareer: null,
+            lifeStage: '초등학교',
+            yearInStage: 1,
+            economyStatus: '안정',
+            unemployment: 3.5,
+            inflation: 2.0,
+            hasJob: false,
+            studyTimer: 0,
+            workTimer: 0
+        };
+
+        let gameInterval;
+        let currentQuestionIndex = 0;
+
+        // 100문제 데이터베이스
+        const questionBank = {
+            korean: [
+                { question: "'안녕하세요'의 올바른 띄어쓰기는?", options: ["안녕 하세요", "안녕하세요", "안녕하 세요", "안 녕하세요"], correct: 1, level: 1 },
+                { question: "다음 중 맞춤법이 올바른 것은?", options: ["되요", "돼요", "되여", "되욧"], correct: 1, level: 1 },
+                { question: "'그런데'를 줄여서 쓴 것은?", options: ["그런디", "그럼데", "그런댄", "그런데"], correct: 0, level: 1 },
+                { question: "다음 중 존댓말이 아닌 것은?", options: ["안녕하세요", "고맙습니다", "미안해", "죄송합니다"], correct: 2, level: 1 },
+                { question: "'아름답다'의 활용형 중 올바른 것은?", options: ["아름다와", "아름다워", "아름다웠", "아름다왔"], correct: 1, level: 2 },
+                { question: "다음 중 피동형이 아닌 것은?", options: ["읽히다", "보이다", "먹다", "들리다"], correct: 2, level: 2 },
+                { question: "'ㄹ' 불규칙 활용의 예는?", options: ["좋다 → 좋아", "살다 → 살아", "놀다 → 놀아", "알다 → 알아"], correct: 2, level: 2 },
+                { question: "다음 중 의성어는?", options: ["빨갛다", "멍멍", "크다", "달콤하다"], correct: 1, level: 2 },
+                { question: "토박이말로 바꾼 것 중 틀린 것은?", options: ["약속 → 다짐", "시간 → 때", "가족 → 식구", "음식 → 먹거리"], correct: 0, level: 3 },
+                { question: "다음 중 높임법 사용이 틀린 것은?", options: ["아버지께서 오셨다", "할머니가 주무세요", "선생님을 뵈었다", "어머니께 드렸다"], correct: 1, level: 3 },
+                { question: "관형사의 예는?", options: ["빨간", "빨갛다", "빨리", "빨강"], correct: 0, level: 3 },
+                { question: "다음 중 복합어가 아닌 것은?", options: ["손목", "책상", "하늘", "돋보기"], correct: 2, level: 3 },
+                { question: "어미 '-겠-'의 용법이 아닌 것은?", options: ["추측", "의지", "과거", "정중함"], correct: 2, level: 4 },
+                { question: "다음 중 부사어의 역할을 하는 것은?", options: ["빨간 꽃", "매우 예쁘다", "꽃이 피다", "예쁜 아이"], correct: 1, level: 4 },
+                { question: "문장의 주성분이 아닌 것은?", options: ["주어", "서술어", "목적어", "부사어"], correct: 3, level: 4 },
+                { question: "다음 중 연결어미는?", options: ["-다", "-고", "-니", "-을"], correct: 1, level: 4 },
+                { question: "표준발음법에 따른 올바른 발음은?", options: ["국물[궁물]", "값[갑]", "닭[닥]", "흙[흑]"], correct: 0, level: 5 },
+                { question: "외래어 표기법에 맞는 것은?", options: ["컴퓨터", "컴퓨타", "콤퓨터", "콤퓨타"], correct: 0, level: 5 },
+                { question: "다음 중 사동형 표현은?", options: ["책을 읽다", "책을 읽히다", "책이 읽히다", "책으로 읽다"], correct: 1, level: 5 },
+                { question: "다음 중 올바른 문장 성분 분석은?", options: ["철수가(주어) 밥을(목적어) 먹었다(서술어)", "철수가(목적어) 밥을(주어) 먹었다(서술어)", "철수가(서술어) 밥을(주어) 먹었다(목적어)", "철수가(주어) 밥을(서술어) 먹었다(목적어)"], correct: 0, level: 5 }
+            ],
+            math: [
+                { question: "3 + 5 = ?", options: ["7", "8", "9", "6"], correct: 1, level: 1 },
+                { question: "10 - 4 = ?", options: ["5", "6", "7", "8"], correct: 1, level: 1 },
+                { question: "2 × 6 = ?", options: ["10", "12", "14", "8"], correct: 1, level: 1 },
+                { question: "15 ÷ 3 = ?", options: ["4", "5", "6", "3"], correct: 1, level: 1 },
+                { question: "다음 중 가장 큰 수는?", options: ["789", "897", "978", "879"], correct: 2, level: 2 },
+                { question: "분수 1/2 + 1/4 = ?", options: ["2/6", "3/4", "2/4", "1/3"], correct: 1, level: 2 },
+                { question: "직각삼각형의 내각의 합은?", options: ["90°", "180°", "270°", "360°"], correct: 1, level: 2 },
+                { question: "소수 0.5를 분수로 나타내면?", options: ["1/2", "1/3", "2/3", "1/4"], correct: 0, level: 2 },
+                { question: "2x + 5 = 13에서 x는?", options: ["3", "4", "5", "6"], correct: 1, level: 3 },
+                { question: "원의 둘레를 구하는 공식은?", options: ["πr", "2πr", "πr²", "2πr²"], correct: 1, level: 3 },
+                { question: "다음 중 소수(prime number)는?", options: ["15", "21", "17", "25"], correct: 2, level: 3 },
+                { question: "이차방정식 x² - 5x + 6 = 0의 해는?", options: ["x = 1, 6", "x = 2, 3", "x = 1, 5", "x = 2, 4"], correct: 1, level: 3 },
+                { question: "삼각형의 넓이를 구하는 공식은?", options: ["밑변 × 높이", "1/2 × 밑변 × 높이", "밑변 + 높이", "2 × 밑변 × 높이"], correct: 1, level: 4 },
+                { question: "log₂ 8 = ?", options: ["2", "3", "4", "8"], correct: 1, level: 4 },
+                { question: "미분 d/dx(x³) = ?", options: ["x²", "3x²", "x³/3", "3x"], correct: 1, level: 4 },
+                { question: "sin 30° = ?", options: ["1/2", "√3/2", "√2/2", "1"], correct: 0, level: 4 },
+                { question: "수열 1, 4, 9, 16, ...의 n번째 항은?", options: ["n", "n²", "2n", "n+3"], correct: 1, level: 5 },
+                { question: "적분 ∫x dx = ?", options: ["x²", "x²/2 + C", "x + C", "2x + C"], correct: 1, level: 5 },
+                { question: "조합 C(5,2) = ?", options: ["10", "20", "5", "25"], correct: 0, level: 5 },
+                { question: "복소수 i² = ?", options: ["1",
